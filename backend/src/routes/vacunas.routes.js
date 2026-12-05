@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 
 
@@ -56,7 +57,7 @@ router.put('/:id', auditMiddleware('vacunas:actualizado', 'vacunas'), async (req
 });
 
 // ── DELETE /api/v1/vacunas/:id ────────────────────────────────
-router.delete('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('preventivo.eliminar'), async (req, res, next) => {
   try {
     const [vacuna] = await req.db.query('SELECT id FROM vacunas WHERE id = ?', [req.params.id]);
     if (!vacuna) return res.status(404).json({ success: false, message: 'Vacuna no encontrada.' });

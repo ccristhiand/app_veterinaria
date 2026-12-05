@@ -1,5 +1,5 @@
 -- ============================================================
--- VETNETCODIP SaaS — TENANT SCHEMA v23
+-- VETNETCODIP SaaS — TENANT SCHEMA v24
 -- v6:  + sedes (multi-sedes) + sede_id en tablas operativas
 -- v7:  + tipo_documento en propietarios + historia_seguimientos + estetica_fotos
 -- v8:  + pruebas_complementarias + eutanasia/internamiento en catalogo
@@ -26,6 +26,7 @@
 --       + gastos_efectivo / _tarjeta / _transferencia / _yape / _plin en caja_cierres
 -- v22: + usuario_sedes (un usuario con varias sedes) + empresa_config.gastos_afectan_caja
 -- v23: + compras / compras_detalle (compras de inventario con costo promedio ponderado) + inventario.lote
+-- v24: + roles / rol_permisos (roles configurables) + usuarios.rol_id
 -- v18: + WhatsApp Meta (API oficial): wa_meta_plantillas, wa_meta_conversaciones, wa_meta_mensajes
 --       + wa_mensajes_log.proveedor / wamid / estados entregado y leido
 --       + wa_campanas.proveedor / meta_plantilla_id
@@ -49,6 +50,210 @@ CREATE TABLE IF NOT EXISTS sedes (
 
 INSERT INTO sedes (nombre, es_principal, activo) VALUES ('Sede Principal', 1, 1);
 
+-- ── Roles y permisos (v24) ───────────────────────────────────
+-- Catálogo de permisos: src/config/permisos.catalogo.js. El permiso real de un usuario
+-- es el de su rol recortado por el plan de la clínica (vet_master.saas_planes.permisos).
+CREATE TABLE IF NOT EXISTS roles (
+  id            INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  codigo        VARCHAR(40)   NULL COMMENT 'Solo roles del sistema (admin, veterinario, ...)',
+  nombre        VARCHAR(60)   NOT NULL,
+  descripcion   VARCHAR(255)  NULL,
+  es_sistema    TINYINT(1)    NOT NULL DEFAULT 0,
+  es_admin      TINYINT(1)    NOT NULL DEFAULT 0,
+  atiende_citas TINYINT(1)    NOT NULL DEFAULT 0,
+  rol_base      ENUM('veterinario','recepcionista','veterinario_recepcionista','groomer') NULL DEFAULT NULL
+                COMMENT 'Roles propios: rol fijo equivalente para la API mientras dure la transición',
+  activo        TINYINT(1)    NOT NULL DEFAULT 1,
+  created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_roles_codigo (codigo),
+  UNIQUE KEY uq_roles_nombre (nombre)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS rol_permisos (
+  rol_id  INT UNSIGNED NOT NULL,
+  permiso VARCHAR(80)  NOT NULL,
+  PRIMARY KEY (rol_id, permiso),
+  FOREIGN KEY (rol_id) REFERENCES roles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Roles del sistema (generado por scripts/sql-permisos.js)
+INSERT IGNORE INTO roles (codigo, nombre, descripcion, es_sistema, es_admin, atiende_citas) VALUES
+  ('admin', 'Administrador', 'Acceso total a todo lo que incluye el plan.', 1, 1, 0),
+  ('veterinario', 'Veterinario', 'Atención médica: citas propias, historia clínica, exámenes y vacunas.', 1, 0, 1),
+  ('recepcionista', 'Recepcionista', 'Agenda, clientes, ventas, caja y gastos.', 1, 0, 0),
+  ('veterinario_recepcionista', 'Veterinario + Recepción', 'Atención médica más ventas, caja y gastos.', 1, 0, 1),
+  ('groomer', 'Groomer', 'Estética: sus citas de baño y corte, clientes y mascotas.', 1, 0, 1);
+
+-- Veterinario (38 permisos)
+INSERT IGNORE INTO rol_permisos (rol_id, permiso)
+SELECT r.id, p.permiso FROM roles r JOIN (
+  SELECT 'asistencia.marcar' AS permiso
+  UNION ALL SELECT 'carnet.ver' AS permiso
+  UNION ALL SELECT 'citas.cancelar' AS permiso
+  UNION ALL SELECT 'citas.crear' AS permiso
+  UNION ALL SELECT 'citas.editar' AS permiso
+  UNION ALL SELECT 'citas.eliminar' AS permiso
+  UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'compras.crear' AS permiso
+  UNION ALL SELECT 'compras.ver' AS permiso
+  UNION ALL SELECT 'consentimientos.crear' AS permiso
+  UNION ALL SELECT 'consentimientos.ver' AS permiso
+  UNION ALL SELECT 'dashboard.ver' AS permiso
+  UNION ALL SELECT 'estetica.crear' AS permiso
+  UNION ALL SELECT 'estetica.editar' AS permiso
+  UNION ALL SELECT 'estetica.eliminar' AS permiso
+  UNION ALL SELECT 'estetica.ver' AS permiso
+  UNION ALL SELECT 'examenes.crear' AS permiso
+  UNION ALL SELECT 'examenes.eliminar' AS permiso
+  UNION ALL SELECT 'examenes.ver' AS permiso
+  UNION ALL SELECT 'historia.crear' AS permiso
+  UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.eliminar' AS permiso
+  UNION ALL SELECT 'historia.ver' AS permiso
+  UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
+  UNION ALL SELECT 'inventario.crear' AS permiso
+  UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ver' AS permiso
+  UNION ALL SELECT 'mascotas.crear' AS permiso
+  UNION ALL SELECT 'mascotas.editar' AS permiso
+  UNION ALL SELECT 'mascotas.ver' AS permiso
+  UNION ALL SELECT 'preventivo.crear' AS permiso
+  UNION ALL SELECT 'preventivo.editar' AS permiso
+  UNION ALL SELECT 'preventivo.eliminar' AS permiso
+  UNION ALL SELECT 'preventivo.ver' AS permiso
+  UNION ALL SELECT 'propietarios.crear' AS permiso
+  UNION ALL SELECT 'propietarios.editar' AS permiso
+  UNION ALL SELECT 'propietarios.ver' AS permiso
+) p WHERE r.codigo = 'veterinario';
+
+-- Recepcionista (42 permisos)
+INSERT IGNORE INTO rol_permisos (rol_id, permiso)
+SELECT r.id, p.permiso FROM roles r JOIN (
+  SELECT 'asistencia.marcar' AS permiso
+  UNION ALL SELECT 'caja.crear_borrador' AS permiso
+  UNION ALL SELECT 'caja.ver' AS permiso
+  UNION ALL SELECT 'carnet.ver' AS permiso
+  UNION ALL SELECT 'citas.cancelar' AS permiso
+  UNION ALL SELECT 'citas.crear' AS permiso
+  UNION ALL SELECT 'citas.editar' AS permiso
+  UNION ALL SELECT 'citas.eliminar' AS permiso
+  UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
+  UNION ALL SELECT 'compras.crear' AS permiso
+  UNION ALL SELECT 'compras.ver' AS permiso
+  UNION ALL SELECT 'dashboard.ver' AS permiso
+  UNION ALL SELECT 'estetica.crear' AS permiso
+  UNION ALL SELECT 'estetica.editar' AS permiso
+  UNION ALL SELECT 'estetica.ver' AS permiso
+  UNION ALL SELECT 'examenes.ver' AS permiso
+  UNION ALL SELECT 'facturacion.crear' AS permiso
+  UNION ALL SELECT 'facturacion.emitir_fe' AS permiso
+  UNION ALL SELECT 'facturacion.ver' AS permiso
+  UNION ALL SELECT 'gastos.anular' AS permiso
+  UNION ALL SELECT 'gastos.crear' AS permiso
+  UNION ALL SELECT 'gastos.editar' AS permiso
+  UNION ALL SELECT 'gastos.ver' AS permiso
+  UNION ALL SELECT 'historia.ver' AS permiso
+  UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
+  UNION ALL SELECT 'inventario.crear' AS permiso
+  UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ver' AS permiso
+  UNION ALL SELECT 'mascotas.crear' AS permiso
+  UNION ALL SELECT 'mascotas.editar' AS permiso
+  UNION ALL SELECT 'mascotas.ver' AS permiso
+  UNION ALL SELECT 'preventivo.ver' AS permiso
+  UNION ALL SELECT 'proformas.crear' AS permiso
+  UNION ALL SELECT 'proformas.ver' AS permiso
+  UNION ALL SELECT 'propietarios.crear' AS permiso
+  UNION ALL SELECT 'propietarios.editar' AS permiso
+  UNION ALL SELECT 'propietarios.ver' AS permiso
+  UNION ALL SELECT 'punto_venta.usar' AS permiso
+  UNION ALL SELECT 'servicios.ver' AS permiso
+  UNION ALL SELECT 'whatsapp.enviar' AS permiso
+) p WHERE r.codigo = 'recepcionista';
+
+-- Veterinario + Recepción (52 permisos)
+INSERT IGNORE INTO rol_permisos (rol_id, permiso)
+SELECT r.id, p.permiso FROM roles r JOIN (
+  SELECT 'asistencia.marcar' AS permiso
+  UNION ALL SELECT 'caja.crear_borrador' AS permiso
+  UNION ALL SELECT 'caja.ver' AS permiso
+  UNION ALL SELECT 'carnet.ver' AS permiso
+  UNION ALL SELECT 'citas.cancelar' AS permiso
+  UNION ALL SELECT 'citas.crear' AS permiso
+  UNION ALL SELECT 'citas.editar' AS permiso
+  UNION ALL SELECT 'citas.eliminar' AS permiso
+  UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'compras.crear' AS permiso
+  UNION ALL SELECT 'compras.ver' AS permiso
+  UNION ALL SELECT 'consentimientos.crear' AS permiso
+  UNION ALL SELECT 'consentimientos.ver' AS permiso
+  UNION ALL SELECT 'dashboard.ver' AS permiso
+  UNION ALL SELECT 'estetica.crear' AS permiso
+  UNION ALL SELECT 'estetica.editar' AS permiso
+  UNION ALL SELECT 'estetica.eliminar' AS permiso
+  UNION ALL SELECT 'estetica.ver' AS permiso
+  UNION ALL SELECT 'examenes.crear' AS permiso
+  UNION ALL SELECT 'examenes.eliminar' AS permiso
+  UNION ALL SELECT 'examenes.ver' AS permiso
+  UNION ALL SELECT 'facturacion.crear' AS permiso
+  UNION ALL SELECT 'facturacion.emitir_fe' AS permiso
+  UNION ALL SELECT 'facturacion.ver' AS permiso
+  UNION ALL SELECT 'gastos.anular' AS permiso
+  UNION ALL SELECT 'gastos.crear' AS permiso
+  UNION ALL SELECT 'gastos.editar' AS permiso
+  UNION ALL SELECT 'gastos.ver' AS permiso
+  UNION ALL SELECT 'historia.crear' AS permiso
+  UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.eliminar' AS permiso
+  UNION ALL SELECT 'historia.ver' AS permiso
+  UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
+  UNION ALL SELECT 'inventario.crear' AS permiso
+  UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ver' AS permiso
+  UNION ALL SELECT 'mascotas.crear' AS permiso
+  UNION ALL SELECT 'mascotas.editar' AS permiso
+  UNION ALL SELECT 'mascotas.ver' AS permiso
+  UNION ALL SELECT 'preventivo.crear' AS permiso
+  UNION ALL SELECT 'preventivo.editar' AS permiso
+  UNION ALL SELECT 'preventivo.eliminar' AS permiso
+  UNION ALL SELECT 'preventivo.ver' AS permiso
+  UNION ALL SELECT 'proformas.crear' AS permiso
+  UNION ALL SELECT 'proformas.ver' AS permiso
+  UNION ALL SELECT 'propietarios.crear' AS permiso
+  UNION ALL SELECT 'propietarios.editar' AS permiso
+  UNION ALL SELECT 'propietarios.ver' AS permiso
+  UNION ALL SELECT 'punto_venta.usar' AS permiso
+  UNION ALL SELECT 'servicios.ver' AS permiso
+  UNION ALL SELECT 'whatsapp.enviar' AS permiso
+) p WHERE r.codigo = 'veterinario_recepcionista';
+
+-- Groomer (16 permisos)
+INSERT IGNORE INTO rol_permisos (rol_id, permiso)
+SELECT r.id, p.permiso FROM roles r JOIN (
+  SELECT 'asistencia.marcar' AS permiso
+  UNION ALL SELECT 'carnet.ver' AS permiso
+  UNION ALL SELECT 'citas.cancelar' AS permiso
+  UNION ALL SELECT 'citas.crear' AS permiso
+  UNION ALL SELECT 'citas.editar' AS permiso
+  UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'estetica.crear' AS permiso
+  UNION ALL SELECT 'estetica.editar' AS permiso
+  UNION ALL SELECT 'estetica.ver' AS permiso
+  UNION ALL SELECT 'mascotas.crear' AS permiso
+  UNION ALL SELECT 'mascotas.editar' AS permiso
+  UNION ALL SELECT 'mascotas.ver' AS permiso
+  UNION ALL SELECT 'preventivo.ver' AS permiso
+  UNION ALL SELECT 'propietarios.crear' AS permiso
+  UNION ALL SELECT 'propietarios.editar' AS permiso
+  UNION ALL SELECT 'propietarios.ver' AS permiso
+) p WHERE r.codigo = 'groomer';
+
+
 -- ── Usuarios ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS usuarios (
   id                   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -56,12 +261,14 @@ CREATE TABLE IF NOT EXISTS usuarios (
   email                VARCHAR(150) NOT NULL UNIQUE,
   password             VARCHAR(255) NOT NULL,
   rol                  ENUM('admin','veterinario','recepcionista','veterinario_recepcionista','groomer') NOT NULL DEFAULT 'recepcionista',
+  rol_id               INT UNSIGNED NULL DEFAULT NULL COMMENT 'roles.id (v24). Si es NULL se usa el rol del sistema de usuarios.rol',
   sede_id              INT UNSIGNED NULL DEFAULT NULL,
   activo               TINYINT(1)   NOT NULL DEFAULT 1,
   must_change_password TINYINT(1)   NOT NULL DEFAULT 1,
   last_password_change TIMESTAMP    NULL DEFAULT NULL,
   created_at           TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  INDEX idx_sede (sede_id)
+  INDEX idx_sede (sede_id),
+  CONSTRAINT fk_usuarios_rol FOREIGN KEY (rol_id) REFERENCES roles(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
 -- Sedes a las que entra cada usuario (usuarios.sede_id es su sede principal)

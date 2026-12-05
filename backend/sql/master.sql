@@ -6,6 +6,8 @@
 -- v8: + WhatsApp Meta: wa_config_global.ver_qr / ver_meta / meta_alerta_mensual
 --       + tabla wa_meta_cuentas (conexión de cada clínica con la API oficial)
 --       + tabla wa_meta_webhook_log (avisos de Meta)
+-- v9: + permisos por plan: saas_planes.permisos, tenant_permisos_extra,
+--       tenant_config.permisos_modo, permisos_auditoria
 -- ============================================================
 
 CREATE DATABASE IF NOT EXISTS vet_master
@@ -67,6 +69,7 @@ CREATE TABLE IF NOT EXISTS tenant_config (
   serie_factura          VARCHAR(10)   NOT NULL DEFAULT 'F001',
   pie_documento          TEXT          NULL,
   motivo_suspension      TEXT          NULL,
+  permisos_modo          ENUM('off','auditar','estricto') NULL DEFAULT NULL COMMENT 'NULL = PERMISOS_MODO del .env',
   updated_at             TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
@@ -315,7 +318,8 @@ CREATE TABLE IF NOT EXISTS saas_planes (
   max_usuarios     INT UNSIGNED  NOT NULL DEFAULT 5,
   max_mascotas     INT UNSIGNED  NOT NULL DEFAULT 500,
   modulos          JSON          NULL,
-  wa_mensajes      INT UNSIGNED  NOT NULL DEFAULT 100,
+  permisos         JSON          NULL COMMENT 'Permisos que incluye el plan: ["modulo.*","modulo.accion"]',
+  wa_mensajes     INT UNSIGNED  NOT NULL DEFAULT 100,
   activo           TINYINT(1)    NOT NULL DEFAULT 1,
   orden            INT UNSIGNED  NOT NULL DEFAULT 0,
   created_at       TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -326,6 +330,40 @@ INSERT IGNORE INTO saas_planes (codigo, nombre, descripcion, precio_mensual, max
 ('basico',      'Básico',      'Ideal para clínicas pequeñas',        80.00,  3,  300,  100, 1),
 ('profesional', 'Profesional', 'Para clínicas en crecimiento',        150.00, 8,  1000, 300, 2),
 ('clinica_pro', 'Clínica PRO', 'Solución completa multi-sede',        280.00, 20, 9999, 1000, 3);
+
+-- Permisos por plan (generado por scripts/sql-permisos.js)
+UPDATE saas_planes SET permisos = '["dashboard.*","citas.*","propietarios.*","mascotas.*","historia.*","examenes.*","preventivo.*","estetica.*","carnet.*","servicios.*","asistencia.*","usuarios.*","roles.*","sedes.*","configuracion.*","whatsapp.*","whatsapp_meta.*"]' WHERE codigo = 'basico' AND permisos IS NULL;
+UPDATE saas_planes SET permisos = '["dashboard.*","citas.*","propietarios.*","mascotas.*","historia.*","examenes.*","preventivo.*","estetica.*","carnet.*","servicios.*","asistencia.*","usuarios.*","roles.*","sedes.*","configuracion.*","whatsapp.*","whatsapp_meta.*","inventario.*","compras.*","reportes.*"]' WHERE codigo = 'profesional' AND permisos IS NULL;
+UPDATE saas_planes SET permisos = '["dashboard.*","citas.*","propietarios.*","mascotas.*","historia.*","examenes.*","preventivo.*","estetica.*","consentimientos.*","carnet.*","inventario.*","compras.*","servicios.*","facturacion.*","proformas.*","punto_venta.*","caja.*","gastos.*","reportes.*","asistencia.*","usuarios.*","roles.*","sedes.*","configuracion.*","whatsapp.*","whatsapp_meta.*"]' WHERE codigo = 'clinica_pro' AND permisos IS NULL;
+
+-- ── Excepciones de permisos por clínica sobre su plan (v24) ──
+CREATE TABLE IF NOT EXISTS tenant_permisos_extra (
+  tenant_id  INT UNSIGNED  NOT NULL,
+  permiso    VARCHAR(80)   NOT NULL COMMENT '"modulo.*" o "modulo.accion"',
+  tipo       ENUM('agregar','quitar') NOT NULL,
+  motivo     VARCHAR(200)  NULL,
+  created_at TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (tenant_id, permiso),
+  FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ── Auditoría de permisos: accesos que se habrían bloqueado (v24) ──
+CREATE TABLE IF NOT EXISTS permisos_auditoria (
+  id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  tenant_id    INT UNSIGNED  NOT NULL,
+  rol          VARCHAR(60)   NOT NULL,
+  motivo       ENUM('plan','rol') NOT NULL COMMENT 'plan = el plan no incluye el módulo · rol = el rol no tiene permiso',
+  permiso      VARCHAR(80)   NOT NULL,
+  metodo       VARCHAR(8)    NOT NULL,
+  ruta         VARCHAR(200)  NOT NULL,
+  bloqueado    TINYINT(1)    NOT NULL DEFAULT 0 COMMENT '1 = modo estricto, se respondió 403',
+  veces        INT UNSIGNED  NOT NULL DEFAULT 1,
+  primera_vez  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ultima_vez   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  ultimo_usuario_id INT UNSIGNED NULL,
+  UNIQUE KEY uq_evento (tenant_id, rol, motivo, permiso, metodo, ruta),
+  INDEX idx_tenant (tenant_id, ultima_vez)
+) ENGINE=InnoDB;
 
 -- ── Suscripciones por tenant ──────────────────────────────────
 CREATE TABLE IF NOT EXISTS saas_suscripciones (

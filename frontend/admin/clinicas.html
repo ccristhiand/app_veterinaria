@@ -1049,6 +1049,7 @@
         <td>
           <div style="display:flex;gap:.4rem;flex-wrap:wrap">
             <button onclick="abrirModalEditar(${c.id})" class="btn-ghost" style="padding:.35rem .7rem;font-size:.72rem">Editar</button>
+            <a href="permisos.html?clinica=${c.id}" class="btn-ghost" title="Permisos de la clínica" aria-label="Permisos de la clínica" style="padding:0;width:34px;min-height:34px;display:inline-flex;align-items:center;justify-content:center">${adminIcon('key')}</a>
             <button onclick="abrirIntegraciones(${c.id},${jsArg(c.nombre_clinica||c.slug)})" class="btn-ghost" title="Integraciones" aria-label="Integraciones" style="padding:0;width:34px;min-height:34px">${adminIcon('plug')}</button>
             <button onclick="abrirPagos(${c.id},${jsArg(c.nombre_clinica||c.slug)})" class="btn-ghost" title="Suscripción y pagos" aria-label="Suscripción y pagos" style="padding:0;width:34px;min-height:34px">${adminIcon('card')}</button>
             ${c.activo

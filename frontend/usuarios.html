@@ -28,7 +28,7 @@
       <h2>👥 Usuarios</h2>
       <p>Gestión de accesos al sistema</p>
     </div>
-    <button onclick="abrirModalNuevo()" class="vbtn vbtn-primary" id="btn-nuevo">
+    <button onclick="abrirModalNuevo()" class="vbtn vbtn-primary" id="btn-nuevo" data-permiso="usuarios.crear">
       ＋ Nuevo Usuario
     </button>
   </div>
@@ -173,9 +173,9 @@
         <p style="font-size:.7rem;font-weight:700;color:var(--ink-soft);margin-bottom:.6rem;
           text-transform:uppercase;letter-spacing:.1em">ℹ️ Permisos por rol</p>
         <div style="display:flex;flex-direction:column;gap:.4rem;font-size:.74rem;color:var(--ink-soft)">
-          <p>👑 <b>Admin</b> — Acceso total, ve todas las sedes</p>
-          <p>🩺 <b>Veterinario</b> — Citas, historia clínica, vacunas. Solo sus sedes</p>
-          <p>💁 <b>Recepcionista</b> — Citas, propietarios, mascotas. Solo sus sedes</p>
+          <p id="u-rol-desc">👑 <b>Admin</b> — Acceso total, ve todas las sedes</p>
+          <p>Lo que puede hacer cada rol se define en
+            <a href="roles" style="color:var(--green-700);font-weight:700">🛡️ Roles y permisos</a>.</p>
         </div>
       </div>
     </div>
@@ -193,15 +193,17 @@ var usuarioEditandoId = null;
 var limiteData        = null;
 var sedesDisponibles  = [];
 var userActual        = JSON.parse(localStorage.getItem('vet_user') || '{}');
+var rolesTabla        = null;   // roles configurables (GET /roles); null = roles fijos de siempre
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   var user = initPage({
     activePage: 'usuarios',
     title     : 'Usuarios',
     subtitle  : 'Gestión de accesos'
   });
 
-  if (user?.rol !== 'admin') {
+  await permisosListos();
+  if (!permite('usuarios.ver', ['admin'])) {
     document.getElementById('main-content').innerHTML = `
       <div class="vempty" style="margin-top:4rem">
         <span class="icon">🔒</span>
@@ -214,10 +216,50 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   document.getElementById('u-rol').addEventListener('change', ajustarSedesPorRol);
+  cargarRoles();
   cargarSedes();
   cargarLimite();
   cargar();
 });
+
+// ── Roles configurables ──────────────────────────────────────────
+// Si la clínica tiene roles (migración v24), los selectores usan "id:<rol_id>".
+// Si no, quedan las opciones fijas de siempre (admin, veterinario, …).
+async function cargarRoles() {
+  try {
+    var res = await api('/roles');
+    if (!res?.ok) return;
+    // Solo un administrador puede asignar roles de administrador
+    rolesTabla = ((await res.json()).data.roles || []).filter(function(r) { return r.activo && (!r.es_admin || isAdmin()); });
+    var opciones = rolesTabla.map(function(r) {
+      return '<option value="id:' + r.id + '">' + (r.es_admin ? '👑 ' : '') + esc(r.nombre) + '</option>';
+    }).join('');
+    document.getElementById('u-rol').innerHTML = opciones;
+    var fRol = document.getElementById('f-rol');
+    var actual = fRol.value;
+    fRol.innerHTML = '<option value="">Todos los roles</option>' + opciones;
+    if (actual) fRol.value = actual;
+  } catch {}
+}
+
+/** Rol elegido en el formulario → { rol_id, rol, es_admin, descripcion } */
+function rolDelFormulario() {
+  var v = document.getElementById('u-rol').value;
+  if (v.indexOf('id:') === 0 && rolesTabla) {
+    var r = rolesTabla.find(function(x) { return 'id:' + x.id === v; }) || {};
+    return { rol_id: r.id, es_admin: !!r.es_admin, nombre: r.nombre, descripcion: r.descripcion };
+  }
+  return { rol: v, es_admin: v === 'admin' };
+}
+
+/** Valor del selector para un rol: por id si hay roles configurables */
+function valorRol(rolId, rolCodigo) {
+  if (rolesTabla) {
+    var r = rolesTabla.find(function(x) { return rolId ? x.id === rolId : x.codigo === rolCodigo; });
+    if (r) return 'id:' + r.id;
+  }
+  return rolCodigo || 'recepcionista';
+}
 
 // ── Cargar sedes para el selector ────────────────────────────────
 // Se hace una vez al inicio y se reutiliza en cada apertura del modal
@@ -265,7 +307,12 @@ function sedeMarcada(check) {
 
 // El administrador entra a todas: no se le asignan sedes
 function ajustarSedesPorRol() {
-  var esAdminForm = document.getElementById('u-rol').value === 'admin';
+  var rf = rolDelFormulario();
+  var esAdminForm = rf.es_admin;
+  var desc = document.getElementById('u-rol-desc');
+  if (desc) desc.innerHTML = rf.nombre
+    ? (rf.es_admin ? '👑 ' : '') + '<b>' + esc(rf.nombre) + '</b>' + (rf.descripcion ? ' — ' + esc(rf.descripcion) : '')
+    : '👑 <b>Admin</b> — Acceso total, ve todas las sedes';
   document.getElementById('u-sedes-wrap').style.display  = esAdminForm ? 'none' : '';
   document.getElementById('u-sedes-admin').style.display = esAdminForm ? 'block' : 'none';
 }
@@ -316,7 +363,7 @@ async function cargar() {
 
   try {
     var url = '/usuarios?';
-    if (rol)           url += 'rol=' + rol + '&';
+    if (rol)           url += (rol.indexOf('id:') === 0 ? 'rol_id=' + rol.slice(3) : 'rol=' + rol) + '&';
     if (activo !== '') url += 'activo=' + activo;
 
     var res  = await api(url);
@@ -337,7 +384,8 @@ async function cargar() {
     };
 
     tbody.innerHTML = rows.map(function(u) {
-      var rc     = rolConfig[u.rol] || { label: u.rol, bg:'#f8faf8', color:'#4b5f57', border:'#e8ede9' };
+      var rc     = Object.assign({}, rolConfig[u.rol] || { label: u.rol, bg:'#f8faf8', color:'#4b5f57', border:'#e8ede9' });
+      if (u.rol_nombre) rc.label = (u.rol === 'admin' ? '👑 ' : '') + esc(u.rol_nombre);
       var esSelf = u.id === userActual.id;
       return '<tr>' +
         '<td>' +
@@ -383,8 +431,10 @@ async function cargar() {
         '</td>' +
         '<td>' +
           '<div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">' +
-            '<button class="vlink" onclick="abrirModalEditar(' + u.id + ')" style="font-size:.75rem;color:var(--sky)">✏️ Editar</button>' +
-            (!esSelf
+            (puedeEditarUsuario(u, 'editar')
+              ? '<button class="vlink" onclick="abrirModalEditar(' + u.id + ')" style="font-size:.75rem;color:var(--sky)">✏️ Editar</button>'
+              : '') +
+            (!esSelf && puedeEditarUsuario(u, 'toggle')
               ? '<span style="color:var(--line)">·</span>' +
                 '<button class="vlink" onclick="toggleUsuario(' + u.id + ',\'' + esc(u.nombre) + '\',' + u.activo + ')" ' +
                   'style="font-size:.75rem;color:' + (u.activo ? '#e11d48' : '#15803d') + '">' +
@@ -404,6 +454,11 @@ async function cargar() {
   }
 }
 
+/** Editar / activar: con el permiso, y a un administrador solo lo toca otro administrador. */
+function puedeEditarUsuario(u, accion) {
+  return permite('usuarios.' + accion, ['admin']) && (u.rol !== 'admin' || isAdmin());
+}
+
 // ── Nuevo usuario ─────────────────────────────────────────────────
 function abrirModalNuevo() {
   if (limiteData && !limiteData.puede_crear) {
@@ -417,7 +472,7 @@ function abrirModalNuevo() {
   document.getElementById('u-nombre').value   = '';
   document.getElementById('u-email').value    = '';
   document.getElementById('u-password').value = '';
-  document.getElementById('u-rol').value      = 'recepcionista';
+  document.getElementById('u-rol').value      = valorRol(null, 'recepcionista');
   document.getElementById('pass-label').textContent   = 'Password * (mín. 8 caracteres)';
   document.getElementById('pass-hint').style.display  = 'none';
   // Por defecto, la primera sede (normalmente la principal)
@@ -445,7 +500,7 @@ async function abrirModalEditar(id) {
     var u = (await res.json()).data;
     document.getElementById('u-nombre').value = u.nombre || '';
     document.getElementById('u-email').value  = u.email  || '';
-    document.getElementById('u-rol').value    = u.rol    || 'recepcionista';
+    document.getElementById('u-rol').value    = valorRol(u.rol_id, u.rol || 'recepcionista');
     var _ids = u.sede_ids && u.sede_ids.length ? u.sede_ids : (u.sede_id ? [u.sede_id] : []);
     pintarSedesUsuario(_ids, u.sede_id || _ids[0] || null);
     ajustarSedesPorRol();
@@ -457,19 +512,20 @@ async function guardarUsuario() {
   var esEdicion = !!usuarioEditandoId;
   var nombre    = document.getElementById('u-nombre').value.trim();
   var email     = document.getElementById('u-email').value.trim();
-  var rol       = document.getElementById('u-rol').value;
-  var sede_ids  = rol === 'admin' ? [] : Array.from(document.querySelectorAll('.u-sede-check:checked')).map(function(c) { return parseInt(c.value); });
+  var rf        = rolDelFormulario();
+  var sede_ids  = rf.es_admin ? [] : Array.from(document.querySelectorAll('.u-sede-check:checked')).map(function(c) { return parseInt(c.value); });
   var _radio    = document.querySelector('input[name="u-sede-principal"]:checked');
-  var sede_id   = rol === 'admin' ? null : (_radio ? parseInt(_radio.value) : (sede_ids[0] || null));
+  var sede_id   = rf.es_admin ? null : (_radio ? parseInt(_radio.value) : (sede_ids[0] || null));
   var password  = document.getElementById('u-password').value;
 
   if (!nombre)   { toast('El nombre es obligatorio.', 'warning'); return; }
   if (!email)    { toast('El email es obligatorio.', 'warning'); return; }
-  if (rol !== 'admin' && !sede_ids.length) { toast('Selecciona al menos una sede.', 'warning'); return; }
+  if (!rf.es_admin && !sede_ids.length) { toast('Selecciona al menos una sede.', 'warning'); return; }
   if (!esEdicion && !password) { toast('El password es obligatorio.', 'warning'); return; }
   if (password && password.length < 8) { toast('El password debe tener al menos 8 caracteres.', 'warning'); return; }
 
-  var body = { nombre, email, rol, sede_id, sede_ids };
+  var body = { nombre, email, sede_id, sede_ids };
+  if (rf.rol_id) body.rol_id = rf.rol_id; else body.rol = rf.rol;
   if (password) body.password = password;
 
   var url    = esEdicion ? '/usuarios/' + usuarioEditandoId : '/usuarios';

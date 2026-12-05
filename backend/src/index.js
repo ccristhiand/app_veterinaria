@@ -37,6 +37,8 @@ const carnetRoutes           = require('./routes/carnet.routes');
 const consentimientosRoutes  = require('./routes/consentimientos.routes');
 const brandingRoutes         = require('./routes/branding.routes');
 const { router: permisosAdminRoutes } = require('./routes/permisos.routes');
+const permisosClinicaRoutes  = require('./routes/permisos-clinica.routes');
+const rolesRoutes            = require('./routes/roles.routes');
 const feRoutes               = require('./routes/fe.routes');
 const waRoutes               = require('./routes/wa.routes');
 const desparasitacionesRoutes = require('./routes/desparasitaciones.routes');
@@ -203,6 +205,8 @@ app.use(`${API}/carnet`,           carnetRoutes);
 app.use(`${API}/consentimientos`,  consentimientosRoutes);
 app.use(`${API}/branding`,         brandingRoutes);
 app.use('/admin/api/permisos',     permisosAdminRoutes);
+app.use(`${API}/permisos`,         permisosClinicaRoutes);   // permisos del usuario (rol ∩ plan)
+app.use(`${API}/roles`,            rolesRoutes);             // roles configurables de la clínica
 app.use(`${API}/fe`,               feRoutes);
 app.use(`${API}/wa`,               waRoutes);
 app.use(`${API}/desparasitaciones`, desparasitacionesRoutes);

@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 
 
@@ -25,7 +26,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // PUT /api/v1/empresa
-router.put('/', authorize('admin'), auditMiddleware('configuracion:actualizado', 'configuracion'), async (req, res, next) => {
+router.put('/', requirePermiso('configuracion.editar'), auditMiddleware('configuracion:actualizado', 'configuracion'), async (req, res, next) => {
   try {
     const {
       nombre, razon_social, ruc, direccion, distrito, ciudad,

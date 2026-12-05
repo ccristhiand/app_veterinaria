@@ -3,6 +3,7 @@
 const { Router }    = require('express');
 const { masterQuery } = require('../config/masterDB');
 const { authenticate } = require('../middlewares/auth.middleware');
+const cat            = require('../config/permisos.catalogo');
 
 const router = Router();
 
@@ -105,43 +106,17 @@ router.get('/icon.svg', async (req, res, next) => {
 });
 
 // ── GET /api/v1/branding/permisos — requiere auth ─────────────
-// Devuelve los permisos del rol del usuario logueado
-router.get('/permisos', authenticate, async (req, res, next) => {
-  try {
-    const host = req.headers['x-tenant-host'] || req.hostname || '';
-
-    // Obtener tenant_id
-    const [tenant] = await masterQuery(
-      'SELECT id FROM tenants WHERE subdominio=? AND activo=1', [host]
-    );
-
-    if (!tenant) {
-      return res.json({ success:true, data: permisosDefault(req.user.rol) });
+// Permisos reales del usuario logueado (rol ∩ plan, v24) como { modulo: { accion: bool } }.
+// La versión completa (rol, plan, listas) está en GET /api/v1/permisos/mios.
+router.get('/permisos', authenticate, (req, res) => {
+  const map = {};
+  for (const [modulo, def] of Object.entries(cat.MODULOS)) {
+    map[modulo] = {};
+    for (const accion of Object.keys(def.acciones)) {
+      map[modulo][accion] = !!req.acceso?.permisos.has(`${modulo}.${accion}`);
     }
-
-    // Obtener permisos configurados
-    const permisos = await masterQuery(
-      `SELECT modulo, permiso, activo
-       FROM tenant_permisos
-       WHERE tenant_id=? AND rol=?
-       ORDER BY modulo, permiso`,
-      [tenant.id, req.user.rol]
-    );
-
-    // Si no hay permisos configurados aún, devolver defaults
-    if (!permisos.length) {
-      return res.json({ success:true, data: permisosDefault(req.user.rol) });
-    }
-
-    // Convertir a objeto: { modulo: { permiso: true/false } }
-    const map = {};
-    for (const p of permisos) {
-      if (!map[p.modulo]) map[p.modulo] = {};
-      map[p.modulo][p.permiso] = !!p.activo;
-    }
-
-    return res.json({ success:true, data: map });
-  } catch (err) { next(err); }
+  }
+  return res.json({ success: true, data: map });
 });
 
 // Branding mínimo de la clínica del host actual (o el de por defecto)
@@ -189,73 +164,5 @@ function defaultBranding() {
   };
 }
 
-function permisosDefault(rol) {
-  const todos = {
-    dashboard    : { ver:true },
-    citas        : { ver:true, crear:true, editar:true, cancelar:true, eliminar:true, ver_todas:true },
-    propietarios : { ver:true, crear:true, editar:true },
-    mascotas     : { ver:true, crear:true, editar:true },
-    historia     : { ver:true, crear:true, editar:true },
-    inventario   : { ver:true, crear:true, editar:true, actualizar_stock:true },
-    facturacion  : { ver:true, crear:true, anular:true, ver_reportes:true },
-    servicios    : { ver:true, crear:true, editar:true },
-    caja         : { ver:true, crear_borrador:true, cerrar:true },
-    gastos       : { ver:true, crear:true, editar:true, anular:true },
-    reportes     : { ver:true, exportar:true },
-    usuarios     : { ver:true, crear:true, editar:true, toggle:true },
-    consentimientos: { ver:true, crear:true, firmar:true },
-    configuracion: { ver:true, editar:true },
-  };
-
-  if (rol === 'veterinario') {
-    todos.facturacion  = { ver:false, crear:false, anular:false, ver_reportes:false };
-    todos.caja         = { ver:false, crear_borrador:false, cerrar:false };
-    todos.gastos       = { ver:false, crear:false, editar:false, anular:false };
-    todos.reportes     = { ver:false, exportar:false };
-    todos.usuarios     = { ver:false, crear:false, editar:false, toggle:false };
-    todos.configuracion= { ver:false, editar:false };
-    todos.servicios    = { ver:true, crear:false, editar:false };
-    todos.citas.ver_todas = false;
-    todos.consentimientos.firmar = true;
-  }
-
-  if (rol === 'veterinario_recepcionista') {
-    // Combinación: acceso médico completo + caja/facturación del recepcionista
-    todos.reportes     = { ver:false, exportar:false };
-    todos.usuarios     = { ver:false, crear:false, editar:false, toggle:false };
-    todos.configuracion= { ver:false, editar:false };
-    todos.servicios    = { ver:true, crear:false, editar:false };
-    todos.citas.ver_todas = false;  // solo ve sus propias citas (como veterinario)
-    todos.consentimientos.firmar = true;
-  }
-
-  if (rol === 'groomer') {
-    // Estética: registra baños y agenda sus citas de estética; sin historia clínica ni caja
-    todos.dashboard    = { ver:false };
-    todos.historia     = { ver:true, crear:false, editar:false };   // solo la pestaña Estética
-    todos.inventario   = { ver:false, crear:false, editar:false, actualizar_stock:false };
-    todos.facturacion  = { ver:false, crear:false, anular:false, ver_reportes:false };
-    todos.servicios    = { ver:true, crear:false, editar:false };
-    todos.caja         = { ver:false, crear_borrador:false, cerrar:false };
-    todos.gastos       = { ver:false, crear:false, editar:false, anular:false };
-    todos.reportes     = { ver:false, exportar:false };
-    todos.usuarios     = { ver:false, crear:false, editar:false, toggle:false };
-    todos.consentimientos = { ver:false, crear:false, firmar:false };
-    todos.citas.eliminar = false;
-    todos.configuracion= { ver:false, editar:false };
-    todos.citas.ver_todas = false;  // solo citas de estética
-  }
-
-  if (rol === 'recepcionista') {
-    todos.reportes     = { ver:false, exportar:false };
-    todos.usuarios     = { ver:false, crear:false, editar:false, toggle:false };
-    todos.configuracion= { ver:false, editar:false };
-    todos.historia     = { ver:true, crear:false, editar:false };
-    todos.caja.cerrar  = false;
-    todos.consentimientos.firmar = false;
-  }
-
-  return todos;
-}
 
 module.exports = router;

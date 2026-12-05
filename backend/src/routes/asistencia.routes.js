@@ -9,7 +9,8 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 
 const router = Router();
@@ -53,7 +54,7 @@ function calcEstadoCompleto(minDiff) {
 
 // ── GET /api/v1/asistencia/turnos — listar turnos ─────────────────
 // ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&sede_id=N&usuario_id=N
-router.get('/turnos', authorize('admin'), async (req, res, next) => {
+router.get('/turnos', requirePermiso('asistencia.turnos'), async (req, res, next) => {
   try {
     const { desde, hasta, sede_id, usuario_id } = req.query;
     const hoy   = hoyLima();
@@ -85,7 +86,7 @@ router.get('/turnos', authorize('admin'), async (req, res, next) => {
 
 // ── GET /api/v1/asistencia/turnos/semana — vista semanal ──────────
 // ?fecha=YYYY-MM-DD (cualquier día de la semana)&sede_id=N
-router.get('/turnos/semana', authorize('admin'), async (req, res, next) => {
+router.get('/turnos/semana', requirePermiso('asistencia.turnos'), async (req, res, next) => {
   try {
     const { fecha, sede_id } = req.query;
     const base  = new Date((fecha || hoyLima()) + 'T12:00:00');
@@ -120,7 +121,7 @@ router.get('/turnos/semana', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/asistencia/turnos — crear turno ─────────────────
-router.post('/turnos', authorize('admin'), auditMiddleware('asistencia:turno_creado', 'asistencia'), async (req, res, next) => {
+router.post('/turnos', requirePermiso('asistencia.turnos'), auditMiddleware('asistencia:turno_creado', 'asistencia'), async (req, res, next) => {
   try {
     const { usuario_id, sede_id, fecha, hora_inicio, hora_fin, notas } = req.body;
 
@@ -156,7 +157,7 @@ router.post('/turnos', authorize('admin'), auditMiddleware('asistencia:turno_cre
 });
 
 // ── PUT /api/v1/asistencia/turnos/:id — editar turno ─────────────
-router.put('/turnos/:id', authorize('admin'), auditMiddleware('asistencia:turno_actualizado', 'asistencia'), async (req, res, next) => {
+router.put('/turnos/:id', requirePermiso('asistencia.turnos'), auditMiddleware('asistencia:turno_actualizado', 'asistencia'), async (req, res, next) => {
   try {
     const { hora_inicio, hora_fin, sede_id, notas } = req.body;
     if (!hora_inicio || !hora_fin)
@@ -180,7 +181,7 @@ router.put('/turnos/:id', authorize('admin'), auditMiddleware('asistencia:turno_
 });
 
 // ── DELETE /api/v1/asistencia/turnos/:id — eliminar turno ─────────
-router.delete('/turnos/:id', authorize('admin'), auditMiddleware('asistencia:turno_eliminado', 'asistencia'), async (req, res, next) => {
+router.delete('/turnos/:id', requirePermiso('asistencia.turnos'), auditMiddleware('asistencia:turno_eliminado', 'asistencia'), async (req, res, next) => {
   try {
     const [turno] = await req.db.query('SELECT id FROM turnos WHERE id = ?', [req.params.id]);
     if (!turno) return res.status(404).json({ success: false, message: 'Turno no encontrado.' });
@@ -195,7 +196,7 @@ router.delete('/turnos/:id', authorize('admin'), auditMiddleware('asistencia:tur
 
 // ── POST /api/v1/asistencia/turnos/lote — crear turnos en lote ───
 // Asignar el mismo horario a múltiples usuarios y/o múltiples fechas
-router.post('/turnos/lote', authorize('admin'), auditMiddleware('asistencia:lote_creado', 'asistencia'), async (req, res, next) => {
+router.post('/turnos/lote', requirePermiso('asistencia.turnos'), auditMiddleware('asistencia:lote_creado', 'asistencia'), async (req, res, next) => {
   try {
     const { usuarios, fechas, sede_id, hora_inicio, hora_fin, notas } = req.body;
     if (!usuarios?.length) return res.status(422).json({ success: false, message: 'Selecciona al menos un usuario.' });
@@ -297,7 +298,7 @@ router.post('/marcar', auditMiddleware('asistencia:marcado', 'asistencia'), asyn
 
 // ── GET /api/v1/asistencia/reporte — KPIs y detalle ──────────────
 // ?desde=YYYY-MM-DD&hasta=YYYY-MM-DD&sede_id=N&usuario_id=N
-router.get('/reporte', authorize('admin'), async (req, res, next) => {
+router.get('/reporte', requirePermiso('asistencia.reporte'), async (req, res, next) => {
   try {
     const { desde, hasta, sede_id, usuario_id } = req.query;
     const hoy = hoyLima();

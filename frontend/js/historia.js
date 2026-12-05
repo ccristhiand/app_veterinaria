@@ -656,8 +656,7 @@ async function verConsulta(id) {
 // ── Proformas: desde una atención se arma el presupuesto en Facturación ──
 function puedeGenerarProforma() {
   try {
-    var u = JSON.parse(localStorage.getItem('vet_user') || '{}');
-    return ['admin', 'recepcionista', 'veterinario_recepcionista'].indexOf(u.rol) >= 0;
+    return permite('proformas.crear', ['admin', 'recepcionista', 'veterinario_recepcionista']);
   } catch (e) { return false; }
 }
 

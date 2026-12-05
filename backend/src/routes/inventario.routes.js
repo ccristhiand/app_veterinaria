@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 
@@ -129,7 +130,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/inventario/bulk ──────────────────────────────────
-router.post('/bulk', authorize('admin', 'veterinario', 'recepcionista'), async (req, res, next) => {
+router.post('/bulk', requirePermiso('inventario.importar'), async (req, res, next) => {
   try {
     const { items = [] } = req.body;
     if (!items.length)       return res.status(422).json({ success: false, message: 'No se enviaron items.' });
@@ -209,7 +210,7 @@ async function guardarLote(db, id, lote) {
   }
 }
 
-router.post('/', authorize('admin','veterinario','recepcionista'), auditMiddleware('inventario:creado','inventario'), async (req, res, next) => {
+router.post('/', requirePermiso('inventario.crear'), auditMiddleware('inventario:creado','inventario'), async (req, res, next) => {
   try {
     const {
       nombre, categoria = 'medicamento', cantidad = 0, unidad = 'unidad',
@@ -248,7 +249,7 @@ router.post('/', authorize('admin','veterinario','recepcionista'), auditMiddlewa
 });
 
 // ── PUT /api/v1/inventario/:id ────────────────────────────────────
-router.put('/:id', authorize('admin','veterinario','recepcionista'), auditMiddleware('inventario:actualizado','inventario'), async (req, res, next) => {
+router.put('/:id', requirePermiso('inventario.editar'), auditMiddleware('inventario:actualizado','inventario'), async (req, res, next) => {
   try {
     const {
       nombre, categoria, cantidad, unidad,
@@ -293,7 +294,7 @@ router.put('/:id', authorize('admin','veterinario','recepcionista'), auditMiddle
 });
 
 // ── PATCH /api/v1/inventario/:id — solo stock ────────────────────
-router.patch('/:id', authorize('admin','veterinario','recepcionista'), auditMiddleware('inventario:actualizado','inventario'), async (req, res, next) => {
+router.patch('/:id', requirePermiso('inventario.ajustar_stock'), auditMiddleware('inventario:actualizado','inventario'), async (req, res, next) => {
   try {
     const { cantidad } = req.body;
     if (cantidad === undefined || cantidad === null)
@@ -331,7 +332,7 @@ router.patch('/:id', authorize('admin','veterinario','recepcionista'), auditMidd
 });
 
 // ── DELETE /api/v1/inventario/:id ────────────────────────────────
-router.delete('/:id', authorize('admin'), auditMiddleware('inventario:eliminado','inventario'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('inventario.eliminar'), auditMiddleware('inventario:eliminado','inventario'), async (req, res, next) => {
   try {
     const [item] = await req.db.query('SELECT sede_id FROM inventario WHERE id=?', [req.params.id]);
     if (item) exigirAcceso(req, item.sede_id);

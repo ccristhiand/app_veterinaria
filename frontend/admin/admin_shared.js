@@ -179,6 +179,7 @@ const _ADMIN_NAV = [
   { href: 'clinicas.html', page: 'clinicas',  icon: 'clinic',    label: 'Clínicas',           corto: 'Clínicas', tab: true },
   { href: 'fe.html',       page: 'fe',        icon: 'receipt',   label: 'Facturación FE',     corto: 'FE',       tab: true },
   { href: 'wa.html',       page: 'wa',        icon: 'chat',      label: 'WhatsApp',           corto: 'WhatsApp', tab: true },
+  { href: 'permisos.html', page: 'permisos',  icon: 'key',       label: 'Planes y permisos',  corto: 'Permisos' },
   { href: 'logs.html',     page: 'logs',      icon: 'logs',      label: 'Logs de auditoría',  corto: 'Logs'   },
   { href: 'backup.html',   page: 'backup',    icon: 'backup',    label: 'Backups',            corto: 'Backups' },
   { href: 'servidor.html', page: 'servidor',  icon: 'server',    label: 'Servidor',           corto: 'Servidor' },

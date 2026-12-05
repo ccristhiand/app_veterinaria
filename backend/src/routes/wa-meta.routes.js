@@ -16,13 +16,14 @@
 
 const { Router }  = require('express');
 const crypto      = require('crypto');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { masterQuery } = require('../config/masterDB');
 const { encrypt, decrypt } = require('../services/crypto.service');
 const logger      = require('../config/logger');
 
 const router = Router();
-router.use(authenticate, authorize('admin'));
+router.use(authenticate, requirePermiso('whatsapp_meta.usar'));
 
 const GRAPH_BASE = (process.env.META_GRAPH_BASE || 'https://graph.facebook.com').replace(/\/+$/, '');
 

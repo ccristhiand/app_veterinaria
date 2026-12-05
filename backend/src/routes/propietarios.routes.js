@@ -3,6 +3,7 @@
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
+const { puede } = require('../services/permisos.service');
 
 const router = Router();
 router.use(authenticate);
@@ -372,10 +373,10 @@ async function banosDeMascota(req, mascotaId) {
   ).catch(() => []);
 }
 
-// El informe incluye la historia clínica: no disponible para el groomer
+// El informe incluye la historia clínica: solo para roles que pueden verla
 router.use('/:id/informe', (req, res, next) => {
-  if (req.user?.rol === 'groomer')
-    return res.status(403).json({ success: false, message: 'Tu rol (Groomer) no tiene acceso al informe clínico.' });
+  if (!puede(req, 'historia.ver'))
+    return res.status(403).json({ success: false, code: 'SIN_PERMISO', message: 'Tu rol no tiene acceso al informe clínico.' });
   next();
 });
 

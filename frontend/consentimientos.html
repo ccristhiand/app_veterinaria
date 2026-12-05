@@ -321,7 +321,9 @@ async function cargarVeterinarios() {
     });
     // Preseleccionar el usuario actual si es vet
     const me = JSON.parse(localStorage.getItem('vet_user')||'{}');
-    if (me.rol==='veterinario' || me.rol==='veterinario_recepcionista') sel.value = me.id;
+    const pa = permisosActuales();
+    const atiende = pa && pa.rol ? pa.rol.atiende_citas : (me.rol==='veterinario' || me.rol==='veterinario_recepcionista');
+    if (atiende && sel.querySelector('option[value="' + me.id + '"]')) sel.value = me.id;
   } catch {}
 }
 

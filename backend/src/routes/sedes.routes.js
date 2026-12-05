@@ -8,7 +8,8 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const router = Router();
 router.use(authenticate);
@@ -47,7 +48,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/sedes — crear sede (solo admin) ──────────────────
-router.post('/', authorize('admin'), async (req, res, next) => {
+router.post('/', requirePermiso('sedes.gestionar'), async (req, res, next) => {
   try {
     const { nombre, direccion, telefono, email, ciudad, es_principal = 0 } = req.body;
 
@@ -76,7 +77,7 @@ router.post('/', authorize('admin'), async (req, res, next) => {
 });
 
 // ── PUT /api/v1/sedes/:id — editar sede (solo admin) ─────────────
-router.put('/:id', authorize('admin'), async (req, res, next) => {
+router.put('/:id', requirePermiso('sedes.gestionar'), async (req, res, next) => {
   try {
     const { nombre, direccion, telefono, email, ciudad, es_principal } = req.body;
 
@@ -104,7 +105,7 @@ router.put('/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // ── PATCH /api/v1/sedes/:id/toggle — activar/desactivar ──────────
-router.patch('/:id/toggle', authorize('admin'), async (req, res, next) => {
+router.patch('/:id/toggle', requirePermiso('sedes.gestionar'), async (req, res, next) => {
   try {
     const [sede] = await req.db.query('SELECT id, nombre, activo, es_principal FROM sedes WHERE id=?', [req.params.id]);
     if (!sede) return res.status(404).json({ success: false, message: 'Sede no encontrada.' });
@@ -125,7 +126,7 @@ router.patch('/:id/toggle', authorize('admin'), async (req, res, next) => {
 });
 
 // ── DELETE /api/v1/sedes/:id — eliminar sede (solo admin) ─────────
-router.delete('/:id', authorize('admin'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('sedes.gestionar'), async (req, res, next) => {
   try {
     const [sede] = await req.db.query('SELECT id, nombre, es_principal FROM sedes WHERE id=?', [req.params.id]);
     if (!sede) return res.status(404).json({ success: false, message: 'Sede no encontrada.' });

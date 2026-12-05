@@ -2,7 +2,8 @@
 
 const { Router }              = require('express');
 const { masterQuery }         = require('../config/masterDB');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 
 const { invalidateTenantCache }   = require('../middlewares/tenant.middleware');
@@ -38,7 +39,7 @@ router.get('/config', async (req, res) => {
 });
 
 // ── PUT /api/v1/tenant/config — solo admin ────────────────────────
-router.put('/config', authenticate, authorize('admin'), async (req, res, next) => {
+router.put('/config', authenticate, requirePermiso('configuracion.editar'), async (req, res, next) => {
   try {
     const {
       nombre_clinica, logo_url, favicon_url,

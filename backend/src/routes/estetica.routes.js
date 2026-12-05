@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 
 const router = Router();
@@ -148,7 +149,7 @@ router.put('/:id', auditMiddleware('estetica:actualizado', 'estetica'), async (r
 });
 
 // ── DELETE /api/v1/estetica/:id ───────────────────────────────────
-router.delete('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('estetica.eliminar'), async (req, res, next) => {
   try {
     const [servicio] = await req.db.query('SELECT id FROM servicios_estetica WHERE id = ?', [req.params.id]);
     if (!servicio) return res.status(404).json({ success: false, message: 'Servicio no encontrado.' });
@@ -301,7 +302,7 @@ router.post('/:id/fotos', async (req, res, next) => {
 });
 
 // ── DELETE /api/v1/estetica/fotos/:fotoId — eliminar foto ─────────
-router.delete('/fotos/:fotoId', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.delete('/fotos/:fotoId', requirePermiso('estetica.eliminar'), async (req, res, next) => {
   try {
     const [foto] = await req.db.query('SELECT * FROM estetica_fotos WHERE id = ?', [req.params.fotoId]);
     if (!foto) return res.status(404).json({ success: false, message: 'Foto no encontrada.' });

@@ -15,15 +15,16 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
+const { puede } = require('../services/permisos.service');
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
 
 const router = Router();
-const ROLES  = ['admin', 'recepcionista', 'veterinario_recepcionista'];
 
 router.use(authenticate);
-router.use(authorize(...ROLES));
+router.use(requirePermiso('proformas.ver'));
 
 const VALIDEZ_DEFAULT     = 30;
 const CONDICIONES_DEFAULT =
@@ -588,7 +589,7 @@ router.delete('/:id', auditMiddleware('proformas:eliminado', 'proformas'), async
         message: 'Solo se pueden eliminar proformas en borrador. Las demás se marcan como rechazadas.',
       });
     }
-    if (req.user.rol !== 'admin' && pf.creado_por_id !== req.user.id) {
+    if (!puede(req, 'proformas.ver_todas') && pf.creado_por_id !== req.user.id) {
       return res.status(403).json({ success: false, message: 'Solo puedes eliminar las proformas que creaste.' });
     }
     await req.db.query('DELETE FROM proformas WHERE id = ?', [req.params.id]);

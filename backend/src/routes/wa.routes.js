@@ -8,7 +8,8 @@
 
 const { Router } = require('express');
 const http       = require('http');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 // ── Azure Blob — cliente singleton (no crear uno por request) ─────
 let _waAzureClient = null;
@@ -118,7 +119,7 @@ router.get('/config', async (req, res, next) => {
 });
 
 // ── PUT /api/v1/wa/config — solo admin ───────────────────────
-router.put('/config', authorize('admin'), async (req, res, next) => {
+router.put('/config', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const {
       activo, codigo_pais,
@@ -151,7 +152,7 @@ router.put('/config', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/conectar — solo admin ────────────────────
-router.post('/conectar', authorize('admin'), async (req, res, next) => {
+router.post('/conectar', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const t = await getTenantInfo(req);
     if (!t) return res.status(404).json({ success: false, message: 'Tenant no encontrado' });
@@ -166,7 +167,7 @@ router.post('/conectar', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/desconectar — solo admin ─────────────────
-router.post('/desconectar', authorize('admin'), async (req, res, next) => {
+router.post('/desconectar', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const t = await getTenantInfo(req);
     if (!t) return res.status(404).json({ success: false, message: 'Tenant no encontrado' });
@@ -180,7 +181,7 @@ router.post('/desconectar', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/wa/qr ─────────────────────────────────────────
-router.get('/qr', authorize('admin'), async (req, res, next) => {
+router.get('/qr', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const t = await getTenantInfo(req);
     if (!t) return res.status(404).json({ success: false, message: 'Tenant no encontrado' });
@@ -191,7 +192,7 @@ router.get('/qr', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/enviar — admin + recepcionista ────────────
-router.post('/enviar', authorize('admin', 'recepcionista'), async (req, res, next) => {
+router.post('/enviar', requirePermiso('whatsapp.enviar'), async (req, res, next) => {
   try {
     const { telefono, mensaje, imagen_base64, imagen_mimetype, propietario_id } = req.body;
     if (!telefono || (!mensaje && !imagen_base64)) {
@@ -229,7 +230,7 @@ router.get('/plantillas', async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/plantillas — solo admin ───────────────────
-router.post('/plantillas', authorize('admin'), async (req, res, next) => {
+router.post('/plantillas', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const { nombre, tipo, contenido } = req.body;
     if (!nombre || !contenido) {
@@ -244,7 +245,7 @@ router.post('/plantillas', authorize('admin'), async (req, res, next) => {
 });
 
 // ── PUT /api/v1/wa/plantillas/:id — solo admin ────────────────
-router.put('/plantillas/:id', authorize('admin'), async (req, res, next) => {
+router.put('/plantillas/:id', requirePermiso('whatsapp.configurar'), async (req, res, next) => {
   try {
     const { nombre, tipo, contenido, activo } = req.body;
     await req.db.query(
@@ -256,7 +257,7 @@ router.put('/plantillas/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/wa/log ────────────────────────────────────────
-router.get('/log', authorize('admin'), async (req, res, next) => {
+router.get('/log', requirePermiso('whatsapp.ver'), async (req, res, next) => {
   try {
     const { tipo, estado, limit = 50 } = req.query;
     let sql = `SELECT l.*, CONCAT(p.nombre,' ',p.apellido) AS propietario_nombre
@@ -278,7 +279,7 @@ router.get('/log', authorize('admin'), async (req, res, next) => {
 // ══════════════════════════════════════════════════════════════
 
 // GET /api/v1/wa/campanas
-router.get('/campanas', authorize('admin'), async (req, res, next) => {
+router.get('/campanas', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { estado } = req.query;
     let sql = 'SELECT * FROM wa_campanas WHERE 1=1';
@@ -292,7 +293,7 @@ router.get('/campanas', authorize('admin'), async (req, res, next) => {
 });
 
 // GET /api/v1/wa/campanas/proyeccion
-router.get('/campanas/proyeccion', authorize('admin'), async (req, res, next) => {
+router.get('/campanas/proyeccion', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { segmento = 'todos', segmento_valor } = req.query;
     let sql = '';
@@ -318,7 +319,7 @@ router.get('/campanas/proyeccion', authorize('admin'), async (req, res, next) =>
 });
 
 // GET /api/v1/wa/campanas/:id
-router.get('/campanas/:id', authorize('admin'), async (req, res, next) => {
+router.get('/campanas/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [c] = await req.db.query('SELECT * FROM wa_campanas WHERE id=?' + await filtroQR(req, 'wa_campanas'), [req.params.id]);
     if (!c) return res.status(404).json({ success: false, message: 'Campaña no encontrada.' });
@@ -327,7 +328,7 @@ router.get('/campanas/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // GET /api/v1/wa/campanas/:id/contactos
-router.get('/campanas/:id/contactos', authorize('admin'), async (req, res, next) => {
+router.get('/campanas/:id/contactos', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { estado, limit = 100, offset = 0 } = req.query;
     let sql = `SELECT wcc.id, wcc.propietario_id, wcc.telefono, wcc.nombre,
@@ -357,7 +358,7 @@ router.get('/campanas/:id/contactos', authorize('admin'), async (req, res, next)
 });
 
 // POST /api/v1/wa/campanas
-router.post('/campanas', authorize('admin'), async (req, res, next) => {
+router.post('/campanas', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { nombre, mensaje, segmento = 'todos', segmento_valor, imagen_url, imagen_blob_name, estado = 'borrador', programada_at } = req.body;
     console.log('[CAMPANA POST] imagen_url:', imagen_url, '| imagen_blob_name:', imagen_blob_name);
@@ -373,7 +374,7 @@ router.post('/campanas', authorize('admin'), async (req, res, next) => {
 });
 
 // PUT /api/v1/wa/campanas/:id
-router.put('/campanas/:id', authorize('admin'), async (req, res, next) => {
+router.put('/campanas/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { nombre, mensaje, segmento, segmento_valor, imagen_url, imagen_blob_name, estado } = req.body;
     await req.db.query(
@@ -387,7 +388,7 @@ router.put('/campanas/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/v1/wa/campanas/:id/:accion
-router.post('/campanas/:id/:accion', authorize('admin'), async (req, res, next) => {
+router.post('/campanas/:id/:accion', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { id, accion } = req.params;
     const acciones = {
@@ -404,7 +405,7 @@ router.post('/campanas/:id/:accion', authorize('admin'), async (req, res, next) 
 });
 
 // POST /api/v1/wa/upload — proxy al gateway
-router.post('/upload', authorize('admin'), async (req, res, next) => {
+router.post('/upload', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const tenant = await getTenantInfo(req);
     const result = await callGateway('POST', '/wa/upload', {
@@ -423,7 +424,7 @@ router.post('/upload', authorize('admin'), async (req, res, next) => {
 // ══════════════════════════════════════════════════════════════
 
 // GET /api/v1/wa/historias
-router.get('/historias', authorize('admin'), async (req, res, next) => {
+router.get('/historias', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { estado } = req.query;
     let sql = 'SELECT h.*, u.nombre AS creada_por_nombre FROM wa_historias h JOIN usuarios u ON u.id=h.creada_por_id WHERE 1=1';
@@ -436,7 +437,7 @@ router.get('/historias', authorize('admin'), async (req, res, next) => {
 });
 
 // GET /api/v1/wa/historias/:id
-router.get('/historias/:id', authorize('admin'), async (req, res, next) => {
+router.get('/historias/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [h] = await req.db.query('SELECT * FROM wa_historias WHERE id=?', [req.params.id]);
     if (!h) return res.status(404).json({ success: false, message: 'Historia no encontrada.' });
@@ -445,7 +446,7 @@ router.get('/historias/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/v1/wa/historias
-router.post('/historias', authorize('admin'), async (req, res, next) => {
+router.post('/historias', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { titulo, tipo = 'imagen', texto, imagen_url, imagen_blob, estado = 'borrador', programada_at, publicar_ahora } = req.body;
 
@@ -487,7 +488,7 @@ router.post('/historias', authorize('admin'), async (req, res, next) => {
 });
 
 // PUT /api/v1/wa/historias/:id
-router.put('/historias/:id', authorize('admin'), async (req, res, next) => {
+router.put('/historias/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { titulo, tipo, texto, imagen_url, imagen_blob, estado, programada_at } = req.body;
     const tituloFinal = titulo?.trim() ||
@@ -505,7 +506,7 @@ router.put('/historias/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // POST /api/v1/wa/historias/:id/publicar
-router.post('/historias/:id/publicar', authorize('admin'), async (req, res, next) => {
+router.post('/historias/:id/publicar', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [h] = await req.db.query('SELECT * FROM wa_historias WHERE id=?', [req.params.id]);
     if (!h) return res.status(404).json({ success: false, message: 'Historia no encontrada.' });
@@ -522,7 +523,7 @@ router.post('/historias/:id/publicar', authorize('admin'), async (req, res, next
 });
 
 // DELETE /api/v1/wa/campanas/:id
-router.delete('/campanas/:id', authorize('admin'), async (req, res, next) => {
+router.delete('/campanas/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [c] = await req.db.query('SELECT imagen_blob_name FROM wa_campanas WHERE id=?' + await filtroQR(req, 'wa_campanas'), [req.params.id]);
     if (!c) return res.status(404).json({ success: false, message: 'Campaña no encontrada.' });
@@ -534,7 +535,7 @@ router.delete('/campanas/:id', authorize('admin'), async (req, res, next) => {
 });
 
 // DELETE /api/v1/wa/historias/:id
-router.delete('/historias/:id', authorize('admin'), async (req, res, next) => {
+router.delete('/historias/:id', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [h] = await req.db.query('SELECT imagen_blob FROM wa_historias WHERE id=?', [req.params.id]);
     if (h?.imagen_blob) {

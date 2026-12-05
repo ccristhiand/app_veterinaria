@@ -5,6 +5,7 @@ const bcrypt       = require('bcryptjs');
 const { signTokens, authenticate } = require('../middlewares/auth.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 const { contextoSede } = require('../services/sede.service');
+const { accesoDe } = require('../services/permisos.service');
 
 const router = Router();
 
@@ -18,9 +19,17 @@ async function getSedeUsuario(db, sedeId) {
   return sede || null;
 }
 
+// ¿Su rol ve todas las sedes? (permiso sedes.ver_todas; antes de authenticate no hay req.acceso)
+async function veTodasLasSedes(req, user) {
+  try {
+    const a = await accesoDe(Object.assign(Object.create(req), { user }));
+    return a.rol_permisos.has('sedes.ver_todas');
+  } catch { return user.rol === 'admin'; }
+}
+
 // Sedes a las que entra el usuario, para el selector del menú
-async function datosSedes(db, user) {
-  const ctx = await contextoSede(db, user);
+async function datosSedes(req, user) {
+  const ctx = await contextoSede(req.db, user, undefined, await veTodasLasSedes(req, user));
   return { sedes: ctx.disponibles, sede_principal_id: ctx.principal };
 }
 
@@ -83,7 +92,7 @@ router.post('/login', auditMiddleware('autenticacion:creado', 'autenticacion'), 
           sede_id    : user.sede_id || null,
           sede_nombre: sede?.nombre || null,
           sede_ciudad: sede?.ciudad || null,
-          ...(await datosSedes(req.db, user)),
+          ...(await datosSedes(req, user)),
         },
       },
     });
@@ -165,7 +174,7 @@ router.post('/change-password', auditMiddleware('autenticacion:creado', 'autenti
           sede_id    : user.sede_id || null,
           sede_nombre: sede?.nombre || null,
           sede_ciudad: sede?.ciudad || null,
-          ...(await datosSedes(req.db, user)),
+          ...(await datosSedes(req, user)),
         },
       },
     });

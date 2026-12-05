@@ -24,26 +24,27 @@ const MODULOS_POR_PLAN = {
 // ── Todos los links del sistema ───────────────────────────────────
 // NUEVO: 'sedes' con roles:['admin'] — solo el admin de la clínica lo ve
 const TODOS_LOS_LINKS = [
-  { id:'dashboard',      icon:'📊', label:'Dashboard',        href:'dashboard',      roles:['admin','veterinario','recepcionista','veterinario_recepcionista'] },
-  { id:'citas',          icon:'📅', label:'Citas',            href:'citas',          roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'calendario',     icon:'🗓️', label:'Calendario',       href:'calendario',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'propietarios',   icon:'👥', label:'Propietarios',     href:'propietarios',   roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'mascotas',       icon:'🐾', label:'Mascotas',         href:'mascotas',       roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'historia',       icon:'📋', label:'Historia Clínica', href:'historia',       roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'inventario',     icon:'📦', label:'Inventario',       href:'inventario',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista'] },
-  { id:'facturacion',    icon:'🧾', label:'Facturación',      href:'facturacion',    roles:['admin','recepcionista','veterinario_recepcionista'] },
-  { id:'punto_venta',    icon:'🛒', label:'Punto de Venta',   href:'punto-venta',    roles:['admin','recepcionista','veterinario_recepcionista'] },
-  { id:'caja',           icon:'🏦', label:'Cierre de Caja',   href:'caja',           roles:['admin','recepcionista','veterinario_recepcionista'] },
-  { id:'gastos',         icon:'💸', label:'Gastos diarios',   href:'gastos',         roles:['admin','recepcionista','veterinario_recepcionista'] },
-  { id:'servicios',      icon:'🛎️', label:'Servicios',        href:'servicios',      roles:['admin','recepcionista','veterinario_recepcionista'] },
-  { id:'reportes',       icon:'📈', label:'Reportes',         href:'reportes',       roles:['admin'] },
-  { id:'asistencia',     icon:'🕐', label:'Asistencia',        href:'asistencia',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'] },
-  { id:'consentimientos',icon:'📄', label:'Consentimientos',  href:'consentimientos',roles:['admin','veterinario','veterinario_recepcionista'] },
-  { id:'usuarios',       icon:'👤', label:'Usuarios',         href:'usuarios',       roles:['admin'] },
-  { id:'sedes',          icon:'🏥', label:'Sedes',            href:'sedes',          roles:['admin'] },
-  { id:'configuracion',  icon:'⚙️', label:'Configuración',    href:'configuracion',  roles:['admin'] },
-  { id:'whatsapp',       icon:'💬', label:'WhatsApp',         href:'whatsapp',       roles:['admin'] },
-  { id:'whatsapp_meta',  icon:'✅', label:'WhatsApp Meta',    href:'whatsapp-meta',  roles:['admin'] },
+  { id:'dashboard',      icon:'📊', label:'Dashboard',        href:'dashboard',      roles:['admin','veterinario','recepcionista','veterinario_recepcionista'], permiso:'dashboard.ver' },
+  { id:'citas',          icon:'📅', label:'Citas',            href:'citas',          roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'citas.ver' },
+  { id:'calendario',     icon:'🗓️', label:'Calendario',       href:'calendario',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'citas.ver' },
+  { id:'propietarios',   icon:'👥', label:'Propietarios',     href:'propietarios',   roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'propietarios.ver' },
+  { id:'mascotas',       icon:'🐾', label:'Mascotas',         href:'mascotas',       roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'mascotas.ver' },
+  { id:'historia',       icon:'📋', label:'Historia Clínica', href:'historia',       roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'historia.ver|estetica.ver' },
+  { id:'inventario',     icon:'📦', label:'Inventario',       href:'inventario',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista'], permiso:'inventario.ver' },
+  { id:'facturacion',    icon:'🧾', label:'Facturación',      href:'facturacion',    roles:['admin','recepcionista','veterinario_recepcionista'], permiso:'facturacion.ver' },
+  { id:'punto_venta',    icon:'🛒', label:'Punto de Venta',   href:'punto-venta',    roles:['admin','recepcionista','veterinario_recepcionista'], permiso:'punto_venta.usar' },
+  { id:'caja',           icon:'🏦', label:'Cierre de Caja',   href:'caja',           roles:['admin','recepcionista','veterinario_recepcionista'], permiso:'caja.ver' },
+  { id:'gastos',         icon:'💸', label:'Gastos diarios',   href:'gastos',         roles:['admin','recepcionista','veterinario_recepcionista'], permiso:'gastos.ver' },
+  { id:'servicios',      icon:'🛎️', label:'Servicios',        href:'servicios',      roles:['admin','recepcionista','veterinario_recepcionista'], permiso:'servicios.ver' },
+  { id:'reportes',       icon:'📈', label:'Reportes',         href:'reportes',       roles:['admin'], permiso:'reportes.ver' },
+  { id:'asistencia',     icon:'🕐', label:'Asistencia',        href:'asistencia',     roles:['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'], permiso:'asistencia.*' },
+  { id:'consentimientos',icon:'📄', label:'Consentimientos',  href:'consentimientos',roles:['admin','veterinario','veterinario_recepcionista'], permiso:'consentimientos.ver' },
+  { id:'usuarios',       icon:'👤', label:'Usuarios',         href:'usuarios',       roles:['admin'], permiso:'usuarios.ver' },
+  { id:'roles',          icon:'🛡️', label:'Roles y permisos', href:'roles',          roles:['admin'], permiso:'roles.gestionar' },
+  { id:'sedes',          icon:'🏥', label:'Sedes',            href:'sedes',          roles:['admin'], permiso:'sedes.gestionar' },
+  { id:'configuracion',  icon:'⚙️', label:'Configuración',    href:'configuracion',  roles:['admin'], permiso:'configuracion.ver' },
+  { id:'whatsapp',       icon:'💬', label:'WhatsApp',         href:'whatsapp',       roles:['admin'], permiso:'whatsapp.ver' },
+  { id:'whatsapp_meta',  icon:'✅', label:'WhatsApp Meta',    href:'whatsapp-meta',  roles:['admin'], permiso:'whatsapp_meta.usar' },
 ];
 
 // ── Íconos SVG del menú (trazo, heredan el color del texto) ───────
@@ -65,6 +66,7 @@ const ICONOS = {
   asistencia     : '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   consentimientos: '<path d="M15 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V7z"/><path d="M14 2v4a2 2 0 002 2h4M16 13H8M16 17H8M10 9H8"/>',
   usuarios       : '<path d="M19 21v-2a4 4 0 00-4-4H9a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  roles          : '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/>',
   sedes          : '<path d="M6 22V4a2 2 0 012-2h8a2 2 0 012 2v18z"/><path d="M6 12H4a2 2 0 00-2 2v6a2 2 0 002 2h2M18 9h2a2 2 0 012 2v9a2 2 0 01-2 2h-2M12 6v4M10 8h4M10 14h4M10 18h4"/>',
   configuracion  : '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
   whatsapp       : '<path d="M7.9 20A9 9 0 104 16.1L2 22z"/>',
@@ -204,10 +206,11 @@ function renderShell({ activePage, title, subtitle }) {
       </span>`
     : '';
 
-  const nav     = TODOS_LOS_LINKS.filter(n => n.roles.includes(rol));
-  const navHTML = nav.map(n => `
+  // Se pintan todas las opciones: actualizarMenu() muestra las que corresponden
+  // (permisos del usuario = rol ∩ plan; sin permisos aún, por rol como antes).
+  const navHTML = TODOS_LOS_LINKS.map(n => `
     <a href="${n.href}" class="sb-link ${n.id === activePage ? 'active' : ''}" data-modulo="${n.id}" title="${n.label}"
-       ${n.id === 'whatsapp_meta' ? 'style="display:none"' : ''}>
+       ${linkVisible(n, rol) && n.id !== 'whatsapp_meta' ? '' : 'style="display:none"'}>
       <span class="icon">${svgIcono(n.id)}</span>
       <span class="sb-label">${n.label}</span>
     </a>`).join('');
@@ -354,12 +357,18 @@ function initPage({ activePage, title, subtitle }) {
     else if (r?.cambio) pintarSelectorSede();
   });
 
-  // Cargar branding → aplica colores + módulos del plan
+  // Branding (colores + pantallas de WhatsApp) y permisos (rol ∩ plan) → menú
   cargarBranding().then(branding => {
     if (branding) {
       aplicarBranding(branding);
       aplicarModulosPlan(branding, activePage);
     }
+  });
+  _permisosCargando = true;
+  cargarPermisos().then(p => {
+    _permisosCargando = false;
+    if (p) { renderUserInfo(user); aplicarPermisosDOM(); }
+    actualizarMenu();
   });
 
   // Sockets
@@ -381,61 +390,108 @@ function initPage({ activePage, title, subtitle }) {
   return user;
 }
 
-// ── Aplicar módulos según plan + módulos habilitados ──────────────
-function aplicarModulosPlan(branding, activePage) {
-  const plan    = (branding.plan || 'basic').toLowerCase();
+// ── Menú: qué opciones ve el usuario ──────────────────────────────
+// Con permisos (GET /permisos/mios): la opción se ve si el usuario tiene su permiso;
+// el plan ya viene incluido (permisos = rol ∩ plan).
+// Sin permisos (API anterior o aún cargando): como antes, por rol + MODULOS_POR_PLAN.
+// En los dos casos, las pantallas de WhatsApp siguen los flags del admin SaaS.
+let _brandingMenu = null;
+let _permisosCargando = false;   // true mientras se piden los permisos al servidor
+
+function linkVisible(n, rol) {
+  if (permisosActuales()) return puedeAlguno(n.permiso);
+  return n.roles.includes(rol || getUser().rol || 'recepcionista');
+}
+
+function modulosLegado(branding, rol) {
+  const plan = (branding?.plan || 'basic').toLowerCase();
+  const lista = [...(MODULOS_POR_PLAN[plan] || MODULOS_POR_PLAN.basic)];
+  if (rol === 'admin') lista.push('sedes', 'roles');
+  const quitar = [];
+  if (branding && !branding.modulo_facturacion)     quitar.push('facturacion', 'punto_venta', 'caja', 'gastos');
+  if (branding && !branding.modulo_inventario)      quitar.push('inventario');
+  if (branding && !branding.modulo_consentimientos) quitar.push('consentimientos');
+  return lista.filter(m => !quitar.includes(m));
+}
+
+function flagsWhatsApp(branding) {
+  return {
+    whatsapp     : branding?.wa_ver_qr   === undefined ? true  : !!Number(branding.wa_ver_qr),
+    whatsapp_meta: branding?.wa_ver_meta === undefined ? false : !!Number(branding.wa_ver_meta),
+  };
+}
+
+/** true si el usuario ve la opción del menú con este id. */
+function opcionVisible(id) {
+  const n = TODOS_LOS_LINKS.find(l => l.id === id);
+  if (!n) return true;
+  const user = getUser();
+  const wa = flagsWhatsApp(_brandingMenu);
+  if (id in wa && !wa[id]) return false;
+  if (permisosActuales()) return puedeAlguno(n.permiso);
+  if (!n.roles.includes(user.rol || 'recepcionista')) return false;
+  if (!_brandingMenu) return true;
+  const legado = modulosLegado(_brandingMenu, user.rol);
+  if (id === 'whatsapp_meta') return legado.includes('whatsapp_meta') || wa.whatsapp_meta;
+  return legado.includes(id);
+}
+
+function actualizarMenu() {
   const sidebar = document.getElementById('sidebar');
   if (!sidebar) return;
-
-  const user = JSON.parse(localStorage.getItem('vet_user') || '{}');
-
-  // Módulos habilitados por el plan
-  const modulosPlan = [...(MODULOS_POR_PLAN[plan] || MODULOS_POR_PLAN.basic)];
-
-  // ── NUEVO: 'sedes' siempre visible para admin, sin importar plan ──
-  if (user.rol === 'admin' && !modulosPlan.includes('sedes')) {
-    modulosPlan.push('sedes');
-  }
-
-  // Módulos desactivados manualmente por el admin SaaS
-  if (!branding.modulo_facturacion) {
-    ['facturacion','punto_venta','caja','gastos'].forEach(m => {
-      const idx = modulosPlan.indexOf(m);
-      if (idx > -1) modulosPlan.splice(idx, 1);
-    });
-  }
-  if (!branding.modulo_inventario) {
-    const idx = modulosPlan.indexOf('inventario');
-    if (idx > -1) modulosPlan.splice(idx, 1);
-  }
-  if (!branding.modulo_consentimientos) {
-    const idx = modulosPlan.indexOf('consentimientos');
-    if (idx > -1) modulosPlan.splice(idx, 1);
-  }
-
-  // ── WhatsApp: el admin SaaS decide qué pantallas ve la clínica ──
-  // wa_ver_qr   → pantalla "WhatsApp" (conexión por QR)
-  // wa_ver_meta → pantalla "WhatsApp Meta" (API oficial)
-  const verQr   = branding.wa_ver_qr   === undefined ? true  : !!Number(branding.wa_ver_qr);
-  const verMeta = branding.wa_ver_meta === undefined ? false : !!Number(branding.wa_ver_meta);
-  if (!verQr) {
-    const idx = modulosPlan.indexOf('whatsapp');
-    if (idx > -1) modulosPlan.splice(idx, 1);
-  }
-  if (verMeta && !modulosPlan.includes('whatsapp_meta')) {
-    modulosPlan.push('whatsapp_meta');
-  }
-
-  // Ocultar links que NO están en el plan final
   sidebar.querySelectorAll('a[data-modulo]').forEach(el => {
-    const modulo = el.getAttribute('data-modulo');
-    if (!modulosPlan.includes(modulo)) {
-      el.style.display = 'none';
-    } else {
-      el.style.display = '';
-    }
+    el.style.display = opcionVisible(el.getAttribute('data-modulo')) ? '' : 'none';
   });
   renderBottomNav();
+  verificarAccesoPagina();
+}
+
+function pantallaSinAcceso(titulo, mensaje, extra) {
+  const main = document.getElementById('main-content');
+  if (!main) return;
+  const destino = opcionVisible('dashboard') ? 'dashboard' : 'citas';
+  main.innerHTML = `
+    <div class="vempty" style="margin-top:5rem">
+      <span style="font-size:3rem">🔒</span>
+      <p style="font-size:1.1rem;font-weight:700;margin-top:.75rem">${titulo}</p>
+      <p style="font-size:.85rem;color:var(--ink-faint);margin-top:.3rem">${mensaje}</p>
+      ${extra || ''}
+      <br/>
+      <a href="${destino}" class="vbtn vbtn-primary" style="margin-top:1.25rem;display:inline-flex">← Volver</a>
+    </div>`;
+}
+
+let _accesoVerificado = false;
+function verificarAccesoPagina() {
+  if (_accesoVerificado || !_paginaActiva) return;
+  const n = TODOS_LOS_LINKS.find(l => l.id === _paginaActiva);
+  if (!n) return;
+  const p = permisosActuales();
+  // Se decide con permisos frescos del servidor; sin ellos (API anterior), con el branding.
+  // Los permisos guardados de la visita anterior solo sirven para pintar el menú.
+  if (_permisosCargando) return;
+  if (!(p && p._fresco) && !_brandingMenu) return;
+  if (opcionVisible(n.id)) return;
+  _accesoVerificado = true;
+
+  const planNombre = p?.plan?.nombre || (_brandingMenu?.plan || '').toUpperCase();
+  const fueraDelPlan = p ? !planIncluye(n.permiso) : !modulosLegado(_brandingMenu, getUser().rol).includes(n.id);
+  if (fueraDelPlan) {
+    pantallaSinAcceso('Módulo no disponible',
+      'Este módulo no está incluido en tu plan actual.<br/>Contacta al administrador para actualizar tu plan.',
+      `<div style="margin-top:1rem;padding:.65rem 1.1rem;background:var(--green-50);border:1px solid var(--green-200);
+        border-radius:.85rem;font-size:.82rem;color:var(--green-700);display:inline-block">
+        Plan actual: <strong>${esc(planNombre)}</strong></div>`);
+  } else {
+    pantallaSinAcceso('Sin acceso',
+      `Tu rol (${esc(p?.rol?.nombre || getUser().rol || '')}) no tiene acceso a este módulo.<br/>Pídeselo al administrador de la clínica.`);
+  }
+}
+
+// ── Aplicar branding al menú (WhatsApp, subtítulo de sede) ────────
+function aplicarModulosPlan(branding, activePage) {
+  _brandingMenu = branding;
+  actualizarMenu();
 
   // ── NUEVO: actualizar subtítulo del sidebar con nombre de sede ──
   if (branding.nombre_clinica) {
@@ -444,46 +500,6 @@ function aplicarModulosPlan(branding, activePage) {
       const user2 = JSON.parse(localStorage.getItem('vet_user') || '{}');
       const nombreSede2 = textoSedeActiva(user2);
       subEl.textContent = nombreSede2 ? `🏥 ${nombreSede2}` : 'Gestión Veterinaria';
-    }
-  }
-
-  // Groomer: páginas fuera de su rol muestran "sin acceso" (la API también las bloquea)
-  const linkActual = TODOS_LOS_LINKS.find(n => n.id === activePage);
-  if (user.rol === 'groomer' && linkActual && !linkActual.roles.includes('groomer')) {
-    const main = document.getElementById('main-content');
-    if (main) {
-      main.innerHTML = `
-        <div class="vempty" style="margin-top:5rem">
-          <span style="font-size:3rem">🔒</span>
-          <p style="font-size:1.1rem;font-weight:700;margin-top:.75rem">Sin acceso</p>
-          <p style="font-size:.85rem;color:var(--ink-faint);margin-top:.3rem">Tu rol (Groomer) no tiene acceso a este módulo.</p>
-          <a href="citas" class="vbtn vbtn-primary" style="margin-top:1.25rem;display:inline-flex">← Ir a Citas</a>
-        </div>`;
-    }
-    return;
-  }
-
-  // Verificar acceso a la página actual
-  if (activePage && !modulosPlan.includes(activePage)) {
-    const main = document.getElementById('main-content');
-    if (main) {
-      main.innerHTML = `
-        <div class="vempty" style="margin-top:5rem">
-          <span style="font-size:3rem">🔒</span>
-          <p style="font-size:1.1rem;font-weight:700;margin-top:.75rem">Módulo no disponible</p>
-          <p style="font-size:.85rem;color:var(--ink-faint);margin-top:.3rem">
-            Este módulo no está incluido en tu plan actual.<br/>
-            Contacta al administrador para actualizar tu plan.
-          </p>
-          <div style="margin-top:1rem;padding:.65rem 1.1rem;background:var(--green-50);border:1px solid var(--green-200);
-            border-radius:.85rem;font-size:.82rem;color:var(--green-700);display:inline-block">
-            Plan actual: <strong>${plan.toUpperCase()}</strong>
-          </div>
-          <br/>
-          <a href="dashboard" class="vbtn vbtn-primary" style="margin-top:1.25rem;display:inline-flex">
-            ← Volver al Dashboard
-          </a>
-        </div>`;
     }
   }
 }

@@ -2,7 +2,8 @@
 
 const { Router } = require('express');
 const crypto     = require('crypto');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { pipeFotoMascota } = require('./mascotas-foto.routes'); // ← NUEVO: foto en carnet público
 
 const router = Router();
@@ -32,7 +33,7 @@ router.get('/mascota/:id', authenticate, async (req, res, next) => {
   } catch(err) { next(err); }
 });
 
-router.patch('/mascota/:id/toggle', authenticate, authorize('admin'), async (req, res, next) => {
+router.patch('/mascota/:id/toggle', authenticate, requirePermiso('carnet.gestionar'), async (req, res, next) => {
   try {
     const [carnet] = await req.db.query('SELECT * FROM carnets_digitales WHERE mascota_id=?', [req.params.id]);
     if (!carnet) return res.status(404).json({ success:false, message:'Carnet no encontrado.' });
@@ -42,7 +43,7 @@ router.patch('/mascota/:id/toggle', authenticate, authorize('admin'), async (req
   } catch(err) { next(err); }
 });
 
-router.post('/mascota/:id/regenerar', authenticate, authorize('admin'), async (req, res, next) => {
+router.post('/mascota/:id/regenerar', authenticate, requirePermiso('carnet.gestionar'), async (req, res, next) => {
   try {
     const token = crypto.randomBytes(24).toString('hex');
     await req.db.query(

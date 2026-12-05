@@ -1,80 +1,201 @@
 'use strict';
 
+/**
+ * Panel SaaS — permisos por PLAN y excepciones por CLÍNICA (vet_master).
+ *
+ * El panel pone el TECHO de cada clínica: lo que incluye su plan, más o menos
+ * las excepciones de esa clínica. Dentro de ese techo cada clínica arma sus
+ * propios roles en "Roles y permisos" (roles.routes.js, base de la clínica).
+ *
+ *   GET  /admin/api/permisos/catalogo            módulos y acciones
+ *   GET  /admin/api/permisos/planes              planes con sus permisos
+ *   PUT  /admin/api/permisos/planes/:codigo      { permisos: [...] }
+ *   POST /admin/api/permisos/planes/:codigo/restablecer   vuelve a la semilla
+ *   GET  /admin/api/permisos/clinica/:tenantId   plan, excepciones, modo y resultado
+ *   PUT  /admin/api/permisos/clinica/:tenantId   { extras: [{permiso,tipo,motivo}], modo }
+ *   GET  /admin/api/permisos/auditoria           accesos que se habrían bloqueado
+ */
+
 const { Router }      = require('express');
 const { masterQuery } = require('../config/masterDB');
-const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
+const { auditMiddleware } = require('../middlewares/audit.middleware');
+const { invalidateTenantCache } = require('../middlewares/tenant.middleware');
+const cat = require('../config/permisos.catalogo');
+const {
+  planBase, extrasDeTenant, aplicarExtras, invalidarTenant, invalidarPlan,
+} = require('../services/permisos.service');
 
 const router = Router();
 
-const MODULOS = {
-  dashboard      : ['ver'],
-  citas          : ['ver','crear','editar','cancelar','eliminar','ver_todas'],
-  propietarios   : ['ver','crear','editar'],
-  mascotas       : ['ver','crear','editar'],
-  historia       : ['ver','crear','editar'],
-  inventario     : ['ver','crear','editar','actualizar_stock'],
-  facturacion    : ['ver','crear','anular','ver_reportes'],
-  servicios      : ['ver','crear','editar'],
-  caja           : ['ver','crear_borrador','cerrar'],
-  gastos         : ['ver','crear','editar','anular'],
-  reportes       : ['ver','exportar'],
-  usuarios       : ['ver','crear','editar','toggle'],
-  consentimientos: ['ver','crear','firmar'],
-  configuracion  : ['ver','editar'],
-};
+const MODOS = ['off', 'auditar', 'estricto'];
+const sinMigracion = err => ['ER_NO_SUCH_TABLE', 'ER_BAD_FIELD_ERROR'].includes(err?.code);
+const err409 = res => res.status(409).json({
+  success: false, code: 'SIN_MIGRACION',
+  message: 'Falta ejecutar la migración v24 de vet_master (sql/migraciones-master/v24-permisos-planes.sql).',
+});
 
-// GET /api/v1/admin/permisos/:tenantId
-router.get('/:tenantId', async (req, res, next) => {
+function leerLista(v) {
+  if (v == null) return null;
+  if (Array.isArray(v)) return v;
+  try { const x = JSON.parse(v); return Array.isArray(x) ? x : null; } catch { return null; }
+}
+
+/** "modulo.*" o "modulo.accion" del catálogo */
+function permisoValido(p) {
+  p = String(p || '').trim();
+  if (p.endsWith('.*')) return !!cat.MODULOS[p.slice(0, -2)];
+  return cat.TODOS.includes(p);
+}
+
+// ── Catálogo ──────────────────────────────────────────────────────
+router.get('/catalogo', (req, res) => {
+  res.json({ success: true, data: { modulos: cat.MODULOS, total: cat.TODOS.length } });
+});
+
+// ── Planes ────────────────────────────────────────────────────────
+router.get('/planes', async (req, res, next) => {
   try {
-    const rows = await masterQuery(
-      'SELECT rol, modulo, permiso, activo FROM tenant_permisos WHERE tenant_id=? ORDER BY rol, modulo',
-      [req.params.tenantId]
-    );
-    const result = { admin:{}, veterinario:{}, recepcionista:{} };
-    for (const r of rows) {
-      if (!result[r.rol]) result[r.rol] = {};
-      if (!result[r.rol][r.modulo]) result[r.rol][r.modulo] = {};
-      result[r.rol][r.modulo][r.permiso] = !!r.activo;
+    const planes = await masterQuery(
+      `SELECT sp.id, sp.codigo, sp.nombre, sp.activo, sp.permisos,
+              (SELECT COUNT(*) FROM saas_suscripciones ss WHERE ss.plan_id = sp.id) AS clinicas
+         FROM saas_planes sp ORDER BY sp.orden, sp.id`);
+    const data = planes.map(p => {
+      const guardada = leerLista(p.permisos);
+      const lista = guardada || cat.PLANES_SEMILLA[p.codigo] || [];
+      return {
+        id: p.id, codigo: p.codigo, nombre: p.nombre, activo: !!p.activo, clinicas: Number(p.clinicas) || 0,
+        origen: guardada ? 'bd' : 'semilla',
+        permisos: [...cat.expandir(lista)].sort(),
+      };
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
+});
+
+router.put('/planes/:codigo', auditMiddleware('permisos:plan_actualizado', 'permisos'), async (req, res, next) => {
+  try {
+    const { permisos } = req.body || {};
+    if (!Array.isArray(permisos)) return res.status(422).json({ success: false, message: 'permisos[] requerido.' });
+    const invalidos = permisos.filter(p => !permisoValido(p));
+    if (invalidos.length) return res.status(422).json({ success: false, message: `Permisos desconocidos: ${invalidos.slice(0, 5).join(', ')}` });
+
+    const [plan] = await masterQuery('SELECT id FROM saas_planes WHERE codigo = ?', [req.params.codigo]);
+    if (!plan) return res.status(404).json({ success: false, message: 'Plan no encontrado.' });
+    const lista = cat.compactar(cat.expandir(permisos));
+    await masterQuery('UPDATE saas_planes SET permisos = ? WHERE id = ?', [JSON.stringify(lista), plan.id]);
+    invalidarPlan();
+    res.json({ success: true, message: 'Permisos del plan guardados.', data: { permisos: lista } });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
+});
+
+router.post('/planes/:codigo/restablecer', auditMiddleware('permisos:plan_restablecido', 'permisos'), async (req, res, next) => {
+  try {
+    const semilla = cat.PLANES_SEMILLA[req.params.codigo];
+    if (!semilla) return res.status(404).json({ success: false, message: 'Este plan no tiene valores por defecto.' });
+    await masterQuery('UPDATE saas_planes SET permisos = ? WHERE codigo = ?', [JSON.stringify(semilla), req.params.codigo]);
+    invalidarPlan();
+    res.json({ success: true, message: 'Plan restablecido a sus permisos por defecto.' });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
+});
+
+// ── Clínica: excepciones y modo ──────────────────────────────────
+async function leerTenant(id) {
+  const [t] = await masterQuery(
+    `SELECT t.id, t.slug, t.subdominio, t.plan, tc.nombre_clinica, tc.permisos_modo
+       FROM tenants t LEFT JOIN tenant_config tc ON tc.tenant_id = t.id
+      WHERE t.id = ?`, [id]);
+  return t;
+}
+
+router.get('/clinica/:tenantId', async (req, res, next) => {
+  try {
+    const t = await leerTenant(req.params.tenantId);
+    if (!t) return res.status(404).json({ success: false, message: 'Clínica no encontrada.' });
+    const base   = await planBase(t.id, t);
+    const extras = await extrasDeTenant(t.id);
+    res.json({ success: true, data: {
+      clinica: { id: t.id, slug: t.slug, nombre: t.nombre_clinica || t.slug },
+      plan: { codigo: base.codigo, nombre: base.nombre, origen: base.origen, permisos: [...cat.expandir(base.lista)].sort() },
+      extras,
+      efectivos: [...aplicarExtras(base.lista, extras)].sort(),
+      modo: t.permisos_modo || null,
+      modo_global: MODOS.includes(process.env.PERMISOS_MODO) ? process.env.PERMISOS_MODO : 'auditar',
+    } });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
+});
+
+router.put('/clinica/:tenantId', auditMiddleware('permisos:clinica_actualizado', 'permisos'), async (req, res, next) => {
+  try {
+    const t = await leerTenant(req.params.tenantId);
+    if (!t) return res.status(404).json({ success: false, message: 'Clínica no encontrada.' });
+    const { extras, modo } = req.body || {};
+
+    if (modo !== undefined && modo !== null && !MODOS.includes(modo))
+      return res.status(422).json({ success: false, message: 'Modo inválido (off, auditar o estricto).' });
+
+    if (extras !== undefined) {
+      if (!Array.isArray(extras)) return res.status(422).json({ success: false, message: 'extras debe ser una lista.' });
+      const vistos = new Set();
+      for (const e of extras) {
+        if (!permisoValido(e?.permiso) || !['agregar', 'quitar'].includes(e?.tipo))
+          return res.status(422).json({ success: false, message: `Excepción inválida: ${e?.permiso || '—'}` });
+        if (vistos.has(e.permiso))
+          return res.status(422).json({ success: false, message: `Permiso repetido: ${e.permiso}` });
+        vistos.add(e.permiso);
+      }
+      await masterQuery('DELETE FROM tenant_permisos_extra WHERE tenant_id = ?', [t.id]);
+      for (const e of extras) {
+        await masterQuery(
+          'INSERT INTO tenant_permisos_extra (tenant_id, permiso, tipo, motivo) VALUES (?,?,?,?)',
+          [t.id, e.permiso.trim(), e.tipo, e.motivo ? String(e.motivo).slice(0, 200) : null]);
+      }
     }
-    return res.json({ success:true, data: result, modulos: MODULOS });
-  } catch(err) { next(err); }
-});
 
-// PUT /api/v1/admin/permisos/:tenantId
-router.put('/:tenantId', auditMiddleware('permisos:actualizado', 'permisos'), async (req, res, next) => {
-  try {
-    const { rol, modulo, permiso, activo } = req.body;
-    if (!rol || !modulo || !permiso)
-      return res.status(422).json({ success:false, message:'rol, modulo y permiso requeridos.' });
-    if (rol === 'admin')
-      return res.status(422).json({ success:false, message:'Los permisos del Admin no se pueden modificar.' });
-    await masterQuery(
-      `INSERT INTO tenant_permisos (tenant_id, rol, modulo, permiso, activo)
-       VALUES (?,?,?,?,?)
-       ON DUPLICATE KEY UPDATE activo=?`,
-      [req.params.tenantId, rol, modulo, permiso, activo?1:0, activo?1:0]
-    );
-    return res.json({ success:true, message:'Permiso actualizado.' });
-  } catch(err) { next(err); }
-});
-
-// PUT /api/v1/admin/permisos/:tenantId/bulk
-router.put('/:tenantId/bulk', auditMiddleware('permisos:actualizado', 'permisos'), async (req, res, next) => {
-  try {
-    const { permisos } = req.body;
-    if (!Array.isArray(permisos) || !permisos.length)
-      return res.status(422).json({ success:false, message:'permisos[] requerido.' });
-    for (const p of permisos) {
-      if (p.rol === 'admin') continue;
-      await masterQuery(
-        `INSERT INTO tenant_permisos (tenant_id, rol, modulo, permiso, activo)
-         VALUES (?,?,?,?,?)
-         ON DUPLICATE KEY UPDATE activo=?`,
-        [req.params.tenantId, p.rol, p.modulo, p.permiso, p.activo?1:0, p.activo?1:0]
-      );
+    if (modo !== undefined) {
+      await masterQuery('UPDATE tenant_config SET permisos_modo = ? WHERE tenant_id = ?', [modo || null, t.id]);
+      invalidateTenantCache(t.subdominio);   // el modo viaja en req.tenant
     }
-    return res.json({ success:true, message:'Permisos guardados correctamente.' });
-  } catch(err) { next(err); }
+
+    invalidarTenant(t.id);
+    res.json({ success: true, message: 'Permisos de la clínica guardados.' });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
 });
 
-module.exports = { router, MODULOS };
+// ── Auditoría ─────────────────────────────────────────────────────
+// GET /admin/api/permisos/auditoria?tenant_id=&motivo=plan|rol&dias=7
+// Accesos que el control de permisos (v24) habría bloqueado o bloqueó.
+// Revisar antes de pasar una clínica a modo 'estricto'.
+router.get('/auditoria', async (req, res, next) => {
+  try {
+    const dias = Math.min(Math.max(parseInt(req.query.dias, 10) || 7, 1), 90);
+    let sql = `SELECT pa.tenant_id, t.slug, pa.rol, pa.motivo, pa.permiso, pa.metodo, pa.ruta,
+                      pa.bloqueado, pa.veces, pa.primera_vez, pa.ultima_vez, pa.ultimo_usuario_id
+                 FROM permisos_auditoria pa JOIN tenants t ON t.id = pa.tenant_id
+                WHERE pa.ultima_vez >= NOW() - INTERVAL ? DAY`;
+    const params = [dias];
+    if (req.query.tenant_id) { sql += ' AND pa.tenant_id = ?'; params.push(req.query.tenant_id); }
+    if (['plan', 'rol'].includes(req.query.motivo)) { sql += ' AND pa.motivo = ?'; params.push(req.query.motivo); }
+    sql += ' ORDER BY pa.veces DESC, pa.ultima_vez DESC LIMIT 500';
+    return res.json({ success: true, data: await masterQuery(sql, params) });
+  } catch (err) {
+    if (sinMigracion(err)) return err409(res);
+    next(err);
+  }
+});
+
+module.exports = { router };

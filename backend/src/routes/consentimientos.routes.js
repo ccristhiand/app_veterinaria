@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router }   = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 
 const bcrypt         = require('bcrypt');
@@ -104,7 +105,7 @@ router.get('/plantillas/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/consentimientos/plantillas ──────────────────────
-router.post('/plantillas', authorize('admin'), async (req, res, next) => {
+router.post('/plantillas', requirePermiso('consentimientos.plantillas'), async (req, res, next) => {
   try {
     const { nombre, tipo='procedimiento', contenido, password_confirm } = req.body;
     if (!nombre?.trim())    return res.status(422).json({ success:false, message:'Nombre requerido.' });
@@ -122,7 +123,7 @@ router.post('/plantillas', authorize('admin'), async (req, res, next) => {
 });
 
 // ── PUT /api/v1/consentimientos/plantillas/:id ───────────────────
-router.put('/plantillas/:id', authorize('admin'), async (req, res, next) => {
+router.put('/plantillas/:id', requirePermiso('consentimientos.plantillas'), async (req, res, next) => {
   try {
     const { nombre, tipo, contenido, activo, password_confirm } = req.body;
 
@@ -249,7 +250,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── PATCH /api/v1/consentimientos/:id/firmar ─────────────────────
-router.patch('/:id/firmar', authorize('admin'), async (req, res, next) => {
+router.patch('/:id/firmar', requirePermiso('consentimientos.firmar'), async (req, res, next) => {
   try {
     await req.db.query(
       "UPDATE consentimientos_generados SET firmado=1, firmado_at=NOW() WHERE id=?",

@@ -16,13 +16,14 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const { filtroSede } = require('../services/sede.service');
 
 const router = Router();
 router.use(authenticate);
-router.use(authorize('admin', 'recepcionista', 'veterinario_recepcionista'));
+router.use(requirePermiso('punto_venta.usar'));
 
 const LIMITE_SIN_DNI = 700;   // SUNAT: boleta ≥ S/ 700 requiere identificar al cliente
 

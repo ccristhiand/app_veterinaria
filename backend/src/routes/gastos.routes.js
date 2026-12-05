@@ -11,7 +11,8 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirTenant } = require('../sockets/emitir');
 const {
@@ -21,7 +22,7 @@ const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.se
 
 const router = Router();
 router.use(authenticate);
-router.use(authorize('admin', 'recepcionista', 'veterinario_recepcionista'));
+router.use(requirePermiso('gastos.ver'));
 
 const FECHA_RE  = /^\d{4}-\d{2}-\d{2}$/;
 const MONTO_MAX = 999999.99;
@@ -92,7 +93,7 @@ router.get('/categorias', async (req, res, next) => {
 });
 
 // POST /api/v1/gastos/categorias
-router.post('/categorias', authorize('admin'), auditMiddleware('gastos:categoria_creada', 'gastos_categorias'), async (req, res, next) => {
+router.post('/categorias', requirePermiso('gastos.categorias'), auditMiddleware('gastos:categoria_creada', 'gastos_categorias'), async (req, res, next) => {
   try {
     const nombre = limpiar(req.body.nombre, 60);
     if (!nombre) return res.status(422).json({ success: false, message: 'El nombre es obligatorio.' });
@@ -112,7 +113,7 @@ router.post('/categorias', authorize('admin'), auditMiddleware('gastos:categoria
 });
 
 // PUT /api/v1/gastos/categorias/:id
-router.put('/categorias/:id', authorize('admin'), auditMiddleware('gastos:categoria_actualizada', 'gastos_categorias'), async (req, res, next) => {
+router.put('/categorias/:id', requirePermiso('gastos.categorias'), auditMiddleware('gastos:categoria_actualizada', 'gastos_categorias'), async (req, res, next) => {
   try {
     const [cat] = await req.db.query('SELECT * FROM gastos_categorias WHERE id = ?', [req.params.id]);
     if (!cat) return res.status(404).json({ success: false, message: 'Tipo de gasto no encontrado.' });

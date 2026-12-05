@@ -6,7 +6,8 @@
  */
 
 const { Router }  = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 const { exigirAcceso } = require('../services/sede.service');
@@ -84,7 +85,7 @@ router.get('/config', async (req, res, next) => {
 });
 
 // ── PUT /api/v1/fe/config — solo admin ───────────────────────────
-router.put('/config', authorize('admin'), async (req, res, next) => {
+router.put('/config', requirePermiso('facturacion.configurar_fe'), async (req, res, next) => {
   try {
     const { sunat_activo, sunat_modo, ruc, razon_social, ubigeo,
             fe_serie_boleta, fe_serie_factura, fe_serie_nota_cred } = req.body;
@@ -111,7 +112,7 @@ router.put('/config', authorize('admin'), async (req, res, next) => {
 
 // ── POST /api/v1/fe/emitir/:facturaId ────────────────────────────
 router.post('/emitir/:facturaId',
-  authorize('admin', 'recepcionista'),
+  requirePermiso('facturacion.emitir_fe'),
   auditMiddleware('facturacion:emitir_sunat', 'facturacion'),
   async (req, res, next) => {
   try {
@@ -218,7 +219,7 @@ router.post('/emitir/:facturaId',
 // Solo para documentos YA ACEPTADOS por SUNAT (sunat_estado = '0')
 // Genera Nota de Crédito (facturas) o Comunicación de Baja (boletas)
 router.post('/anular/:facturaId',
-  authorize('admin'),
+  requirePermiso('facturacion.anular_fe'),
   auditMiddleware('facturacion:anular_sunat', 'facturacion'),
   async (req, res, next) => {
   try {

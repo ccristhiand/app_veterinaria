@@ -1077,8 +1077,8 @@ async function verDetalle(id) {
   };
   document.getElementById('det-excel-btn').onclick = () => descargarExcelPropietario(id);
   document.getElementById('det-pdf-btn').onclick   = () => descargarPDFPropietario(id);
-  // El informe incluye la historia clínica: el groomer no lo descarga
-  if (JSON.parse(localStorage.getItem('vet_user') || '{}').rol === 'groomer') {
+  // El informe incluye la historia clínica: solo para quien puede verla
+  if (!permite('historia.ver', ['admin', 'veterinario', 'recepcionista', 'veterinario_recepcionista'])) {
     document.getElementById('det-excel-btn').style.display = 'none';
     document.getElementById('det-pdf-btn').style.display   = 'none';
   }

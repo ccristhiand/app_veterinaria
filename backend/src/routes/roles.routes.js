@@ -1,0 +1,185 @@
+'use strict';
+
+/**
+ * Roles de la clínica (v24) — solo el administrador.
+ *
+ *   GET    /api/v1/roles        → roles con sus permisos y usuarios, catálogo y techo del plan
+ *   POST   /api/v1/roles        → crear rol propio
+ *   PUT    /api/v1/roles/:id    → editar (el rol Administrador no se edita)
+ *   DELETE /api/v1/roles/:id    → eliminar rol propio sin usuarios
+ *
+ * Permisos de un rol: solo se guardan códigos del catálogo. Los permisos que el plan
+ * no incluye no se pueden activar, pero si el rol ya los tenía (la clínica bajó de
+ * plan) se conservan: vuelven a valer cuando la clínica sube de plan.
+ *
+ * rol_base: los roles propios necesitan un rol fijo equivalente (usuarios.rol) porque
+ * parte de la API todavía decide por rol (hasta la fase 3). Se copia del rol de origen.
+ */
+
+const { Router } = require('express');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
+const { auditMiddleware } = require('../middlewares/audit.middleware');
+const cat = require('../config/permisos.catalogo');
+const { invalidarTenant, tenantIdDe } = require('../services/permisos.service');
+
+const router = Router();
+router.use(authenticate);
+const GESTIONAR = requirePermiso('roles.gestionar');
+
+const ROLES_BASE = ['veterinario', 'recepcionista', 'veterinario_recepcionista', 'groomer'];
+const err422 = (res, message) => res.status(422).json({ success: false, message });
+const txt = (v, max) => String(v ?? '').trim().slice(0, max);
+
+async function permisosDeRol(db, rolId) {
+  const filas = await db.query('SELECT permiso FROM rol_permisos WHERE rol_id = ?', [rolId]);
+  return filas.map(f => f.permiso);
+}
+
+/** Lo que se guarda: lo pedido dentro del plan + lo que ya tenía fuera del plan. */
+function permisosAGuardar(pedidos, anteriores, planSet) {
+  const nuevos = [...cat.expandir(pedidos)].filter(p => planSet.has(p));
+  const fueraDelPlan = [...cat.expandir(anteriores)].filter(p => !planSet.has(p));
+  return [...new Set([...nuevos, ...fueraDelPlan])].sort();
+}
+
+/**
+ * Lo máximo que puede otorgar quien edita: el plan; si no es administrador,
+ * además solo lo que su propio rol tiene (no puede darse ni dar más de lo que tiene).
+ */
+function techo(req) {
+  const plan = req.acceso.plan_permisos;
+  if (req.acceso.rol?.es_admin) return plan;
+  return new Set([...plan].filter(p => req.acceso.rol_permisos?.has(p)));
+}
+
+async function guardarPermisos(conn, rolId, permisos) {
+  await conn.execute('DELETE FROM rol_permisos WHERE rol_id = ?', [rolId]);
+  for (const p of permisos) {
+    await conn.execute('INSERT INTO rol_permisos (rol_id, permiso) VALUES (?, ?)', [rolId, p]);
+  }
+}
+
+// ── GET /api/v1/roles ─────────────────────────────────────────────
+// La lista también la necesita quien crea o edita usuarios (selector de rol)
+router.get('/', requirePermiso('roles.gestionar', 'usuarios.crear', 'usuarios.editar'), async (req, res, next) => {
+  try {
+    const roles = await req.db.query(
+      `SELECT r.id, r.codigo, r.nombre, r.descripcion, r.es_sistema, r.es_admin, r.atiende_citas,
+              r.rol_base, r.activo,
+              (SELECT COUNT(*) FROM usuarios u
+                WHERE COALESCE(u.rol_id, (SELECT id FROM roles r2 WHERE r2.codigo = u.rol)) = r.id) AS usuarios,
+              (SELECT COUNT(*) FROM usuarios u
+                WHERE u.activo = 1
+                  AND COALESCE(u.rol_id, (SELECT id FROM roles r2 WHERE r2.codigo = u.rol)) = r.id) AS usuarios_activos
+         FROM roles r
+        ORDER BY r.es_sistema DESC, r.es_admin DESC, r.nombre`);
+    const perms = await req.db.query('SELECT rol_id, permiso FROM rol_permisos');
+    for (const r of roles) {
+      r.permisos = r.es_admin ? [...cat.TODOS] : perms.filter(p => p.rol_id === r.id).map(p => p.permiso).sort();
+    }
+    return res.json({
+      success: true,
+      data: {
+        roles,
+        catalogo: cat.MODULOS,
+        plan: { ...req.acceso.plan, permisos: [...req.acceso.plan_permisos].sort() },
+      },
+    });
+  } catch (err) {
+    if (err.code === 'ER_NO_SUCH_TABLE') {
+      return res.status(409).json({ success: false, code: 'SIN_MIGRACION',
+        message: 'Esta clínica aún no tiene roles configurables (falta la migración v24).' });
+    }
+    next(err);
+  }
+});
+
+// ── POST /api/v1/roles ────────────────────────────────────────────
+router.post('/', GESTIONAR, auditMiddleware('roles:creado', 'roles'), async (req, res, next) => {
+  try {
+    const nombre = txt(req.body.nombre, 60);
+    const descripcion = txt(req.body.descripcion, 255) || null;
+    const rolBase = req.body.rol_base;
+    if (!nombre) return err422(res, 'El nombre del rol es obligatorio.');
+    if (!ROLES_BASE.includes(rolBase)) return err422(res, 'Indica en qué rol se basa (veterinario, recepcionista, …).');
+
+    const [existe] = await req.db.query('SELECT id FROM roles WHERE nombre = ?', [nombre]);
+    if (existe) return err422(res, 'Ya existe un rol con ese nombre.');
+
+    const permisos = permisosAGuardar(req.body.permisos, [], techo(req));
+    let id;
+    await req.db.withTransaction(async conn => {
+      const [r] = await conn.execute(
+        `INSERT INTO roles (nombre, descripcion, es_sistema, es_admin, atiende_citas, rol_base)
+         VALUES (?, ?, 0, 0, ?, ?)`,
+        [nombre, descripcion, req.body.atiende_citas ? 1 : 0, rolBase]);
+      id = r.insertId;
+      await guardarPermisos(conn, id, permisos);
+    });
+    invalidarTenant(tenantIdDe(req));
+    return res.status(201).json({ success: true, message: 'Rol creado.', data: { id } });
+  } catch (err) { next(err); }
+});
+
+// ── PUT /api/v1/roles/:id ─────────────────────────────────────────
+router.put('/:id', GESTIONAR, auditMiddleware('roles:actualizado', 'roles'), async (req, res, next) => {
+  try {
+    const [rol] = await req.db.query('SELECT * FROM roles WHERE id = ?', [req.params.id]);
+    if (!rol) return res.status(404).json({ success: false, message: 'Rol no encontrado.' });
+    if (rol.es_admin) return err422(res, 'El rol Administrador no se puede modificar: siempre tiene todo lo que incluye el plan.');
+
+    const nombre = rol.es_sistema ? rol.nombre : (txt(req.body.nombre, 60) || rol.nombre);
+    const descripcion = req.body.descripcion !== undefined ? (txt(req.body.descripcion, 255) || null) : rol.descripcion;
+    const atiende = req.body.atiende_citas !== undefined ? (req.body.atiende_citas ? 1 : 0) : rol.atiende_citas;
+    const activo  = req.body.activo !== undefined ? (req.body.activo ? 1 : 0) : rol.activo;
+    let rolBase = rol.rol_base;
+    if (!rol.es_sistema && req.body.rol_base !== undefined) {
+      if (!ROLES_BASE.includes(req.body.rol_base)) return err422(res, 'Rol base inválido.');
+      rolBase = req.body.rol_base;
+    }
+    if (rol.es_sistema && !activo) return err422(res, 'Los roles del sistema no se pueden desactivar.');
+
+    if (nombre !== rol.nombre) {
+      const [existe] = await req.db.query('SELECT id FROM roles WHERE nombre = ? AND id <> ?', [nombre, rol.id]);
+      if (existe) return err422(res, 'Ya existe un rol con ese nombre.');
+    }
+    if (!activo && rol.activo) {
+      const [{ n }] = await req.db.query('SELECT COUNT(*) AS n FROM usuarios WHERE rol_id = ? AND activo = 1', [rol.id]);
+      if (n) return err422(res, `No se puede desactivar: ${n} usuario(s) activo(s) tienen este rol.`);
+    }
+
+    const anteriores = await permisosDeRol(req.db, rol.id);
+    const permisos = Array.isArray(req.body.permisos)
+      ? permisosAGuardar(req.body.permisos, anteriores, techo(req))
+      : anteriores;
+
+    await req.db.withTransaction(async conn => {
+      await conn.execute(
+        'UPDATE roles SET nombre = ?, descripcion = ?, atiende_citas = ?, activo = ?, rol_base = ? WHERE id = ?',
+        [nombre, descripcion, atiende, activo, rolBase, rol.id]);
+      await guardarPermisos(conn, rol.id, permisos);
+      if (!rol.es_sistema && rolBase !== rol.rol_base) {
+        await conn.execute('UPDATE usuarios SET rol = ? WHERE rol_id = ?', [rolBase, rol.id]);
+      }
+    });
+    invalidarTenant(tenantIdDe(req));
+    return res.json({ success: true, message: 'Rol actualizado.' });
+  } catch (err) { next(err); }
+});
+
+// ── DELETE /api/v1/roles/:id ──────────────────────────────────────
+router.delete('/:id', GESTIONAR, auditMiddleware('roles:eliminado', 'roles'), async (req, res, next) => {
+  try {
+    const [rol] = await req.db.query('SELECT id, es_sistema FROM roles WHERE id = ?', [req.params.id]);
+    if (!rol) return res.status(404).json({ success: false, message: 'Rol no encontrado.' });
+    if (rol.es_sistema) return err422(res, 'Los roles del sistema no se pueden eliminar.');
+    const [{ n }] = await req.db.query('SELECT COUNT(*) AS n FROM usuarios WHERE rol_id = ?', [rol.id]);
+    if (n) return err422(res, `No se puede eliminar: ${n} usuario(s) tienen este rol. Cámbiales el rol primero.`);
+    await req.db.query('DELETE FROM roles WHERE id = ?', [rol.id]);
+    invalidarTenant(tenantIdDe(req));
+    return res.json({ success: true, message: 'Rol eliminado.' });
+  } catch (err) { next(err); }
+});
+
+module.exports = router;

@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 
@@ -504,7 +505,7 @@ router.patch('/:id/pagar', auditMiddleware('facturacion:pago_registrado', 'factu
 });
 
 // ── PATCH /api/v1/facturas/:id/anular — solo admin ───────────────
-router.patch('/:id/anular', authorize('admin'), auditMiddleware('facturacion:anulado', 'facturacion'), async (req, res, next) => {
+router.patch('/:id/anular', requirePermiso('facturacion.anular'), auditMiddleware('facturacion:anulado', 'facturacion'), async (req, res, next) => {
   try {
     const { observaciones } = req.body;
     if (!observaciones?.trim())

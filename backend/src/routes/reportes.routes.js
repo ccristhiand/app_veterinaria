@@ -11,7 +11,8 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const { filtroSede } = require('../services/sede.service');
 
@@ -152,7 +153,7 @@ async function kpisPeriodo(db, d, h, tz, sid) {
   };
 }
 
-router.get('/resumen', authorize('admin'), async (req, res, next) => {
+router.get('/resumen', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, tz, hoy } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -214,7 +215,7 @@ router.get('/resumen', authorize('admin'), async (req, res, next) => {
 // ════════════════════════════════════════════════════════════════
 //  CLIENTES — nuevos vs. recurrentes, frecuencia, top e inactivos
 // ════════════════════════════════════════════════════════════════
-router.get('/clientes', authorize('admin'), async (req, res, next) => {
+router.get('/clientes', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, hoy } = periodo(req);
     const sid  = sedeId(req.query.sede_id);
@@ -305,7 +306,7 @@ router.get('/clientes', authorize('admin'), async (req, res, next) => {
 // ════════════════════════════════════════════════════════════════
 //  COBRANZAS — cuentas por cobrar con antigüedad (estado actual)
 // ════════════════════════════════════════════════════════════════
-router.get('/cobranzas', authorize('admin'), async (req, res, next) => {
+router.get('/cobranzas', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { hoy } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -361,7 +362,7 @@ router.get('/cobranzas', authorize('admin'), async (req, res, next) => {
 // ════════════════════════════════════════════════════════════════
 //  DEMANDA — cuándo llegan las citas (día × hora), tipos y motivos
 // ════════════════════════════════════════════════════════════════
-router.get('/demanda', authorize('admin'), async (req, res, next) => {
+router.get('/demanda', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, h1, tz } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -396,7 +397,7 @@ router.get('/demanda', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/reportes/citas ────────────────────────────────────
-router.get('/citas', authorize('admin'), async (req, res, next) => {
+router.get('/citas', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, h1, tz } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -457,7 +458,7 @@ router.get('/citas', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/reportes/financiero ──────────────────────────────
-router.get('/financiero', authorize('admin'), async (req, res, next) => {
+router.get('/financiero', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -540,7 +541,7 @@ router.get('/financiero', authorize('admin'), async (req, res, next) => {
 
 // ── GET /api/v1/reportes/gastos ───────────────────────────────────
 // En qué se gasta: por tipo, método de pago, día/mes, sede y conceptos; ingresos vs gastos.
-router.get('/gastos', authorize('admin'), async (req, res, next) => {
+router.get('/gastos', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h } = periodo(req);
     const ant = periodoAnterior(d, h);
@@ -628,7 +629,7 @@ router.get('/gastos', authorize('admin'), async (req, res, next) => {
 
 // ── GET /api/v1/reportes/mascotas ─────────────────────────────────
 // Mascotas no tiene sede_id — este reporte siempre es global
-router.get('/mascotas', authorize('admin'), async (req, res, next) => {
+router.get('/mascotas', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, h1 } = periodo(req);
 
@@ -677,7 +678,7 @@ router.get('/mascotas', authorize('admin'), async (req, res, next) => {
 
 // ── GET /api/v1/reportes/vacunas ──────────────────────────────────
 // Próximas y vencidas excluyen las que ya se volvieron a aplicar (antes salían como vencidas)
-router.get('/vacunas', authorize('admin'), async (req, res, next) => {
+router.get('/vacunas', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, hoy } = periodo(req);
     const en30 = sumarDias(hoy, 30);
@@ -720,7 +721,7 @@ router.get('/vacunas', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/reportes/inventario ──────────────────────────────
-router.get('/inventario', authorize('admin'), async (req, res, next) => {
+router.get('/inventario', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { hoy } = periodo(req);
     const sid = sedeId(req.query.sede_id);
@@ -766,7 +767,7 @@ router.get('/inventario', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/reportes/estetica ────────────────────────────────
-router.get('/estetica', authorize('admin'), async (req, res, next) => {
+router.get('/estetica', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h } = periodo(req);
     const sf = sedeFilter(sedeId(req.query.sede_id), 'sede_id');
@@ -801,7 +802,7 @@ router.get('/estetica', authorize('admin'), async (req, res, next) => {
 // ── GET /api/v1/reportes/veterinarios ────────────────────────────
 // Cada métrica se agrega por separado: antes los JOIN múltiples multiplicaban filas
 // e inflaban completadas/canceladas.
-router.get('/veterinarios', authorize('admin'), async (req, res, next) => {
+router.get('/veterinarios', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h, h1, tz } = periodo(req);
     const sf = sedeFilter(sedeId(req.query.sede_id), 'u.sede_id');
@@ -845,7 +846,6 @@ router.get('/dashboard-stats', async (req, res, next) => {
   try {
     const tz   = req.tzOffset || '-05:00';
     const hoy  = hoyTenant(req);
-    const user = req.user;
 
     // Sede elegida en el selector; en "Todas", las sedes permitidas del usuario
     const sid = req.sede.activa;
@@ -870,9 +870,9 @@ router.get('/dashboard-stats', async (req, res, next) => {
       [...sf.params]
     );
 
-    // Desglose por sedes (solo admin sin filtro de sede)
+    // Desglose por sedes (solo quien ve todas las sedes, sin filtro de sede)
     let sedes = [];
-    if (user.rol === 'admin' && !sid) {
+    if (req.sede.admin && !sid) {
       sedes = await req.db.query(
         `SELECT s.id, s.nombre AS sede,
                 COUNT(x.estado) AS citas_hoy,
@@ -905,7 +905,7 @@ router.get('/dashboard-stats', async (req, res, next) => {
 
 
 // ── GET /api/v1/reportes/atenciones-por-sede ─────────────────────
-router.get('/atenciones-por-sede', authorize('admin'), async (req, res, next) => {
+router.get('/atenciones-por-sede', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h1 } = periodo(req);
 
@@ -930,7 +930,7 @@ router.get('/atenciones-por-sede', authorize('admin'), async (req, res, next) =>
 // ── GET /api/v1/reportes/rentabilidad ────────────────────────────
 // El margen se calcula solo sobre ítems con costo conocido (productos con precio de compra).
 // Antes los servicios (sin costo) contaban con 100% de margen e inflaban el total.
-router.get('/rentabilidad', authorize('admin'), async (req, res, next) => {
+router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h } = periodo(req);
     const filtro = ['productos', 'servicios'].includes(req.query.filtro) ? req.query.filtro : 'todos';

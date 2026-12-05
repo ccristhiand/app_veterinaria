@@ -24,7 +24,8 @@
 
 const { Router } = require('express');
 const multer     = require('multer');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware }         = require('../middlewares/audit.middleware');
 const logger                      = require('../config/logger');
 
@@ -34,7 +35,6 @@ router.use(authenticate);
 const CATEGORIAS_EXAMEN = ['laboratorio', 'imagenologia'];
 const MAX_MB            = 10;
 const MIME_PERMITIDOS   = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-const ROLES_ELIMINAR    = ['admin', 'veterinario', 'veterinario_recepcionista'];
 
 // ── Azure (contenedor privado) ────────────────────────────────────
 let _azureClient    = null;
@@ -199,7 +199,7 @@ router.get('/archivos/:archivoId', async (req, res, next) => {
 });
 
 // DELETE /api/v1/examenes/archivos/:archivoId
-router.delete('/archivos/:archivoId', authorize(...ROLES_ELIMINAR), async (req, res, next) => {
+router.delete('/archivos/:archivoId', requirePermiso('examenes.eliminar'), async (req, res, next) => {
   try {
     const [arch] = await req.db.query(
       'SELECT id, blob_name FROM historia_examen_archivos WHERE id = ?',
@@ -305,7 +305,7 @@ router.put('/:id', auditMiddleware('historia_clinica:actualizado', 'historia_cli
 });
 
 // DELETE /api/v1/examenes/:id — elimina examen + archivos (BD por CASCADE, Azure aquí)
-router.delete('/:id', authorize(...ROLES_ELIMINAR),
+router.delete('/:id', requirePermiso('examenes.eliminar'),
   auditMiddleware('historia_clinica:actualizado', 'historia_clinica'),
   async (req, res, next) => {
     try {

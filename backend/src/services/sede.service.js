@@ -37,10 +37,13 @@ async function leerSedes(db, usuarioId) {
   }
 }
 
-/** Calcula las sedes del usuario y la sede activa según el header X-Sede-Id. */
-async function contextoSede(db, user, headerRaw) {
+/**
+ * Calcula las sedes del usuario y la sede activa según el header X-Sede-Id.
+ * verTodas = permiso sedes.ver_todas (el admin lo tiene; un rol propio también puede tenerlo).
+ */
+async function contextoSede(db, user, headerRaw, verTodas = user.rol === 'admin') {
   const filas = await leerSedes(db, user.id);
-  const admin = user.rol === 'admin';
+  const admin = !!verTodas;
   const disponibles = filas
     .filter(s => admin || s.asignada || s.id === user.sede_id)
     .map(s => ({ id: s.id, nombre: s.nombre, ciudad: s.ciudad || null, es_principal: !!s.es_principal }));

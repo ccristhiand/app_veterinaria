@@ -131,7 +131,7 @@
 
 <script>
   const user = JSON.parse(localStorage.getItem('vet_user') || '{}');
-  const esAdmin = user.rol === 'admin';
+  const esAdmin = permite('sedes.ver_todas', ['admin']);   // desglose por sedes
 
   initPage({ activePage: 'dashboard', title: 'Dashboard', subtitle: 'Resumen general de la clínica' });
 

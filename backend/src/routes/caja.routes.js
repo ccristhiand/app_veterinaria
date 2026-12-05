@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { qConn, gastosParaCierre, gastosAfectanCaja, totalesPorMetodo } = require('../services/gastos.service');
 const { filtroSede, filtroUnaSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
@@ -9,7 +10,7 @@ const { diaPagoSql, PAGADO_SQL } = require('../services/pagos.service');
 
 const router = Router();
 router.use(authenticate);
-router.use(authorize('admin', 'recepcionista'));
+router.use(requirePermiso('caja.ver'));
 
 // Gastos vigentes ligados a cada cierre → { cierreId: [gastos] }
 async function gastosDeCierres(req, ids) {
@@ -242,7 +243,7 @@ router.post('/cierres', auditMiddleware('caja:creado', 'caja'), async (req, res,
 });
 
 // PATCH /api/v1/caja/cierres/:id/cerrar
-router.patch('/cierres/:id/cerrar', authorize('admin'), auditMiddleware('caja:actualizado', 'caja'), async (req, res, next) => {
+router.patch('/cierres/:id/cerrar', requirePermiso('caja.cerrar'), auditMiddleware('caja:actualizado', 'caja'), async (req, res, next) => {
   try {
     const [c] = await req.db.query('SELECT id, estado, sede_id FROM caja_cierres WHERE id=?', [req.params.id]);
     if (!c) return res.status(404).json({ success: false, message: 'No encontrado.' });

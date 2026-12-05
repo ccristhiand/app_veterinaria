@@ -164,7 +164,7 @@ function renderPorSede(data, tab) {
   var seccion = document.getElementById('seccion-por-sede');
   if (!seccion) return;
 
-  if (!isAdmin() || _reporteSedeActiva) {
+  if (!permite('sedes.ver_todas', ['admin']) || _reporteSedeActiva) {
     seccion.style.display = 'none';
     return;
   }

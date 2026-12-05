@@ -3,6 +3,8 @@
 const jwt    = require('jsonwebtoken');
 const logger = require('../config/logger');
 const { contextoSede } = require('../services/sede.service');
+const { controlarAcceso } = require('./permisos.middleware');
+const { puede } = require('../services/permisos.service');
 
 const ACCESS_SECRET  = process.env.JWT_SECRET         || 'vetclinic-secret-key';
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'vetclinic-refresh-key';
@@ -55,7 +57,11 @@ async function authenticate(req, res, next) {
       return res.status(403).json({ success: false, message: 'Tu rol (Groomer) no tiene acceso a esta sección.' });
     }
 
-    req.sede = await contextoSede(req.db, user, req.headers['x-sede-id']);
+    // Permisos por plan y rol (carga req.acceso). En modo 'auditar' solo anota.
+    const bloqueo = await controlarAcceso(req);
+    if (bloqueo) return res.status(403).json(bloqueo);
+
+    req.sede = await contextoSede(req.db, user, req.headers['x-sede-id'], puede(req, 'sedes.ver_todas'));
     if (req.sede.headerInvalido) {
       return res.status(403).json({ success: false, code: 'SEDE_NO_PERMITIDA', message: 'No tienes acceso a la sede seleccionada.' });
     }

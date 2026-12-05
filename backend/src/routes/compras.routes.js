@@ -16,7 +16,8 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 const { filtroSede, exigirAcceso } = require('../services/sede.service');
@@ -110,7 +111,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/inventario/compras ───────────────────────────────
-router.post('/', authorize('admin', 'veterinario', 'recepcionista'),
+router.post('/', requirePermiso('compras.crear'),
   auditMiddleware('inventario:compra_registrada', 'inventario'), async (req, res, next) => {
   try {
     const b = req.body || {};

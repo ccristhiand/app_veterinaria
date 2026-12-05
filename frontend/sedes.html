@@ -133,14 +133,15 @@
 <script>
 var sedeEditandoId = null;
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
   var user = initPage({
     activePage: 'sedes',
     title     : 'Sedes',
     subtitle  : 'Gestión de locales'
   });
 
-  if (user?.rol !== 'admin') {
+  await permisosListos();
+  if (!permite('sedes.gestionar', ['admin'])) {
     document.getElementById('main-content').innerHTML = `
       <div class="vempty" style="margin-top:4rem">
         <span class="icon">🔒</span>

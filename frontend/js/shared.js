@@ -230,8 +230,10 @@ function getUser() {
   try { return JSON.parse(localStorage.getItem('vet_user') || '{}'); } catch { return {}; }
 }
 
+/** ¿Su rol es de administrador? (rol configurable; sin permisos cargados, el rol fijo) */
 function isAdmin() {
-  return getUser().rol === 'admin';
+  const p = typeof permisosActuales === 'function' ? permisosActuales() : null;
+  return p && p.rol ? !!p.rol.es_admin : getUser().rol === 'admin';
 }
 
 // ── API Helper ───────────────────────────────────────────────────
@@ -396,7 +398,7 @@ function renderUserInfo(user) {
   const rolEl    = document.getElementById('user-rol');
   const avatarEl = document.getElementById('user-avatar');
   if (nameEl)   nameEl.textContent   = user.nombre;
-  if (rolEl)    rolEl.textContent    = user.rol;
+  if (rolEl)    rolEl.textContent    = permisosActuales()?.rol?.nombre || user.rol;
   if (avatarEl) avatarEl.textContent = user.nombre.charAt(0).toUpperCase();
 }
 
@@ -761,29 +763,101 @@ function aplicarBranding(b) {
   }
 }
 
-// ── Permisos granulares ───────────────────────────────────────────
-async function cargarPermisos() {
+// ── Permisos (rol ∩ plan) ─────────────────────────────────────────
+// GET /api/v1/permisos/mios → { rol, plan, permisos[], plan_permisos[] }.
+// Se guardan en localStorage para pintar el menú al instante en la próxima página.
+const PERMISOS_KEY = 'vet_permisos';
+
+function _prepPermisos(data) {
+  return Object.assign({}, data, { set: new Set(data.permisos || []), planSet: new Set(data.plan_permisos || []) });
+}
+
+/** Permisos conocidos (de esta carga o de la anterior). null = aún no se sabe. */
+function permisosActuales() {
   if (_permisos) return _permisos;
+  try {
+    const g = JSON.parse(localStorage.getItem(PERMISOS_KEY) || 'null');
+    if (g && g.uid === getUser().id && g.data) _permisos = _prepPermisos(g.data);
+  } catch {}
+  return _permisos;
+}
+
+let _permisosPromesa = null;   // una sola petición aunque la pidan el menú y la página a la vez
+function cargarPermisos(forzar) {
+  if (_permisos && _permisos._fresco && !forzar) return Promise.resolve(_permisos);
+  if (!_permisosPromesa) _permisosPromesa = _pedirPermisos().finally(() => { _permisosPromesa = null; });
+  return _permisosPromesa;
+}
+
+/** Permisos ya conocidos (caché) o, si no hay, los pide. Para guardas de página. */
+async function permisosListos() {
+  return permisosActuales() || await cargarPermisos();
+}
+
+async function _pedirPermisos() {
   try {
     const token = localStorage.getItem('vet_access');
     if (!token) return null;
-    const res = await fetch(`${API_URL}/api/v1/branding/permisos`, {
-      headers: {
-        'Authorization' : `Bearer ${token}`,
-        'X-Tenant-Host' : window.location.hostname,
-      }
+    const res = await fetch(`${API_URL}/api/v1/permisos/mios`, {
+      headers: { 'Authorization': `Bearer ${token}`, 'X-Tenant-Host': window.location.hostname },
     });
-    if (!res.ok) return null;
-    _permisos = (await res.json()).data;
+    if (!res.ok) return null;   // API anterior a v24: el menú sigue por rol
+    const data = (await res.json()).data;
+    localStorage.setItem(PERMISOS_KEY, JSON.stringify({ uid: getUser().id, data }));
+    _permisos = _prepPermisos(data);
+    _permisos._fresco = true;
+    document.dispatchEvent(new CustomEvent('permisos:cargados', { detail: _permisos }));
     return _permisos;
   } catch { return null; }
 }
 
-function puede(modulo, permiso) {
-  if (!_permisos) return true;
-  const user = JSON.parse(localStorage.getItem('vet_user') || '{}');
-  if (user.rol === 'admin') return true;
-  return _permisos?.[modulo]?.[permiso] === true;
+/**
+ * ¿El usuario puede? puede('facturacion.anular') · puede('facturacion','anular') · puede('caja.*')
+ * Mientras no se conozcan los permisos devuelve true (la API tiene la última palabra).
+ */
+function puede(modulo, accion) {
+  const codigo = accion ? `${modulo}.${accion}` : String(modulo || '');
+  const p = permisosActuales();
+  if (!p) return true;
+  if (codigo.endsWith('.*')) { const pre = codigo.slice(0, -1); return [...p.set].some(x => x.startsWith(pre)); }
+  return p.set.has(codigo);
+}
+
+/** Varios códigos separados por "|": alcanza con uno. */
+function puedeAlguno(lista) {
+  return String(lista || '').split('|').map(s => s.trim()).filter(Boolean).some(c => puede(c));
+}
+
+/**
+ * Como puedeAlguno, pero si los permisos aún no se conocen (API anterior a v24)
+ * decide por el rol fijo: permite('usuarios.ver', ['admin']).
+ */
+function permite(lista, rolesLegado) {
+  if (!permisosActuales()) return (rolesLegado || []).indexOf(getUser().rol) >= 0;
+  return puedeAlguno(lista);
+}
+
+/** ¿El plan de la clínica incluye el permiso? (para distinguir "tu plan" de "tu rol") */
+function planIncluye(codigo) {
+  const p = permisosActuales();
+  if (!p) return true;
+  return String(codigo).split('|').some(c => {
+    c = c.trim();
+    if (c.endsWith('.*')) { const pre = c.slice(0, -1); return [...p.planSet].some(x => x.startsWith(pre)); }
+    return p.planSet.has(c);
+  });
+}
+
+/**
+ * Oculta los elementos con data-permiso="modulo.accion|otro.permiso" que el usuario no puede usar.
+ * Llamarla después de pintar contenido dinámico; initPage la llama al cargar los permisos.
+ */
+function aplicarPermisosDOM(root) {
+  (root || document).querySelectorAll('[data-permiso]').forEach(el => {
+    const ok = puedeAlguno(el.getAttribute('data-permiso'));
+    if (!ok) { el.hidden = true; el.setAttribute('data-permiso-oculto', '1'); }
+    else if (el.hasAttribute('data-permiso-oculto')) { el.hidden = false; el.removeAttribute('data-permiso-oculto'); }
+  });
 }
 
 // Helpers de color

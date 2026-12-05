@@ -6,13 +6,14 @@
  */
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const router = Router();
 router.use(authenticate);
 
 // ── GET /api/v1/wa/campanas ───────────────────────────────────
-router.get('/', authorize('admin'), async (req, res, next) => {
+router.get('/', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const rows = await req.db.query(
       `SELECT id, nombre, segmento, segmento_valor, estado,
@@ -24,7 +25,7 @@ router.get('/', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/campanas ──────────────────────────────────
-router.post('/', authorize('admin'), async (req, res, next) => {
+router.post('/', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const { nombre, mensaje, segmento, segmento_valor, programada_at } = req.body;
     if (!nombre || !mensaje) {
@@ -44,7 +45,7 @@ router.post('/', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/campanas/:id/iniciar ─────────────────────
-router.post('/:id/iniciar', authorize('admin'), async (req, res, next) => {
+router.post('/:id/iniciar', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [c] = await req.db.query(
       'SELECT * FROM wa_campanas WHERE id=?', [req.params.id]
@@ -62,7 +63,7 @@ router.post('/:id/iniciar', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/campanas/:id/pausar ──────────────────────
-router.post('/:id/pausar', authorize('admin'), async (req, res, next) => {
+router.post('/:id/pausar', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     await req.db.query(
       "UPDATE wa_campanas SET estado='pausada', pausada_at=NOW() WHERE id=? AND estado='enviando'",
@@ -73,7 +74,7 @@ router.post('/:id/pausar', authorize('admin'), async (req, res, next) => {
 });
 
 // ── POST /api/v1/wa/campanas/:id/cancelar ────────────────────
-router.post('/:id/cancelar', authorize('admin'), async (req, res, next) => {
+router.post('/:id/cancelar', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     await req.db.query(
       "UPDATE wa_campanas SET estado='cancelada' WHERE id=? AND estado IN ('borrador','programada','enviando','pausada')",
@@ -84,7 +85,7 @@ router.post('/:id/cancelar', authorize('admin'), async (req, res, next) => {
 });
 
 // ── GET /api/v1/wa/campanas/:id/progreso ─────────────────────
-router.get('/:id/progreso', authorize('admin'), async (req, res, next) => {
+router.get('/:id/progreso', requirePermiso('whatsapp.campanas'), async (req, res, next) => {
   try {
     const [c] = await req.db.query(
       'SELECT id, nombre, estado, total, enviados, fallidos FROM wa_campanas WHERE id=?',

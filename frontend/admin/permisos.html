@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <title>Planes y permisos — VetClinic SaaS Admin</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--inset);color:var(--text);min-height:100vh}
+    .head{display:flex;align-items:flex-start;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+    .head h1{font-size:1.4rem;color:var(--text-strong)}
+    .head .sub{font-size:.8rem;color:var(--text-faint);margin-top:.2rem;max-width:720px;line-height:1.45}
+    .tabs{display:flex;gap:.25rem;border-bottom:1px solid var(--border);margin-bottom:1.25rem;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+    .panel{display:none}.panel.on{display:block}
+    .barra{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-bottom:1rem}
+    .plan-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:.6rem .9rem;border:1px solid var(--border-strong);border-radius:var(--radius-sm);background:var(--surface);cursor:pointer;font-family:inherit;color:var(--text);min-width:150px;text-align:left}
+    .plan-chip b{font-size:.88rem;color:var(--text-strong)}
+    .plan-chip span{font-size:.72rem;color:var(--text-faint)}
+    .plan-chip.on{border-color:var(--accent);background:var(--accent-soft)}
+    .aviso{font-size:.78rem;padding:.6rem .85rem;border-radius:var(--radius-sm);margin-bottom:1rem;line-height:1.45}
+    .aviso.info{background:var(--info-bg);color:var(--info-text)}
+    .aviso.warn{background:var(--warn-bg);color:var(--warn-text)}
+    .grupo{margin-bottom:1.1rem}
+    .grupo h3{font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-faint);margin-bottom:.45rem}
+    .mod{display:grid;grid-template-columns:220px 1fr;gap:.75rem;padding:.65rem 0;border-top:1px solid var(--border);align-items:start}
+    .mod:first-of-type{border-top:none}
+    .mod-nombre{font-size:.84rem;font-weight:600;color:var(--text-strong);display:flex;flex-direction:column;gap:3px}
+    .mod-nombre button{align-self:flex-start;background:none;border:none;padding:0;color:var(--accent-text);font-size:.72rem;cursor:pointer;font-family:inherit}
+    .accs{display:flex;flex-wrap:wrap;gap:6px}
+    .acc{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--border-strong);border-radius:999px;font-size:.76rem;cursor:pointer;background:var(--surface);color:var(--text-2);user-select:none;margin:0;font-weight:500}
+    .acc input{width:14px;height:14px}
+    .acc.on{border-color:var(--accent);background:var(--accent-soft);color:var(--text-strong)}
+    .acc.extra{border-color:var(--violet-border);background:var(--violet-bg);color:var(--violet-text)}
+    .acc.quitado{border-color:var(--danger-border);background:var(--danger-bg);color:var(--danger-text);text-decoration:line-through}
+    .acc .tag{font-size:.62rem;font-weight:700;text-decoration:none}
+    .pie{position:sticky;bottom:0;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:.75rem 1rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:1rem;box-shadow:var(--shadow-lg, 0 -4px 16px rgba(0,0,0,.06))}
+    .pie .cuenta{flex:1;font-size:.8rem;color:var(--text-2)}
+    .resumen{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem;margin-bottom:1rem}
+    .resumen .k{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-faint);font-weight:700}
+    .resumen .v{font-size:.95rem;font-weight:700;color:var(--text-strong);margin-top:3px}
+    .leyenda{display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:.9rem}
+    table{width:100%;border-collapse:collapse}
+    th{padding:.55rem .8rem;text-align:left;font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--text-faint);border-bottom:1px solid var(--border);white-space:nowrap}
+    td{padding:.6rem .8rem;border-bottom:1px solid var(--border);font-size:.78rem;vertical-align:top}
+    .vacio{padding:2rem;text-align:center;color:var(--text-faint);font-size:.85rem}
+    .mono{font-family:ui-monospace,'Courier New',monospace;font-size:.74rem}
+    @media(max-width:768px){ .mod{grid-template-columns:1fr;gap:.4rem} .plan-chip{min-width:0;flex:1} }
+  </style>
+  <link rel="stylesheet" href="admin.css?v=20261103b"/>
+  <link rel="icon" href="logo.jpg" type="image/jpeg"/>
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <meta name="theme-color" content="#ffffff"/>
+  <script>try{var t=localStorage.getItem('admin_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+</head>
+<body>
+<aside class="sidebar" id="sidebar"></aside>
+<main class="main">
+  <div class="head">
+    <div style="flex:1">
+      <h1>Planes y permisos</h1>
+      <p class="sub">Aquí se define el <b>techo</b> de cada clínica: lo que incluye su plan, con excepciones por clínica si hace falta.
+        Dentro de ese techo, cada clínica crea y ajusta sus propios roles en su pantalla <b>Roles y permisos</b>.</p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="ptab active" data-tab="planes" onclick="verTab('planes')">Planes</button>
+    <button class="ptab" data-tab="clinica" onclick="verTab('clinica')">Por clínica</button>
+    <button class="ptab" data-tab="auditoria" onclick="verTab('auditoria')">Auditoría</button>
+  </div>
+
+  <!-- ── Planes ─────────────────────────────────────────── -->
+  <section class="panel on" id="p-planes">
+    <div class="barra" id="planes-chips"><div class="spinner"></div></div>
+    <div id="plan-aviso"></div>
+    <div class="card" id="plan-matriz"></div>
+    <div class="pie">
+      <span class="cuenta" id="plan-cuenta"></span>
+      <button class="btn-ghost" id="plan-restablecer" onclick="restablecerPlan()">Restablecer por defecto</button>
+      <button class="btn-primary" id="plan-guardar" onclick="guardarPlan()" disabled>Guardar plan</button>
+    </div>
+  </section>
+
+  <!-- ── Por clínica ────────────────────────────────────── -->
+  <section class="panel" id="p-clinica">
+    <div class="barra">
+      <select id="cl-tenant" style="min-width:260px" onchange="cargarClinica()">
+        <option value="">— Elige una clínica —</option>
+      </select>
+    </div>
+    <div id="cl-cuerpo"><div class="card vacio">Elige una clínica para ver y ajustar su techo de permisos.</div></div>
+  </section>
+
+  <!-- ── Auditoría ──────────────────────────────────────── -->
+  <section class="panel" id="p-auditoria">
+    <div class="aviso info">Accesos que el control de permisos <b>habría bloqueado</b> (modo auditar) o <b>bloqueó</b> (modo estricto).
+      Revísalos antes de pasar una clínica a modo estricto: «plan» = su plan no lo incluye · «rol» = su rol no tiene el permiso.</div>
+    <div class="barra">
+      <select id="au-tenant" style="min-width:220px" onchange="cargarAuditoria()"><option value="">Todas las clínicas</option></select>
+      <select id="au-motivo" onchange="cargarAuditoria()">
+        <option value="">Plan y rol</option><option value="plan">Solo plan</option><option value="rol">Solo rol</option>
+      </select>
+      <select id="au-dias" onchange="cargarAuditoria()">
+        <option value="1">Último día</option><option value="7" selected>7 días</option><option value="30">30 días</option><option value="90">90 días</option>
+      </select>
+      <button class="btn-ghost" onclick="cargarAuditoria()">Actualizar</button>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden"><div style="overflow-x:auto">
+      <table>
+        <thead><tr><th>Clínica</th><th>Rol</th><th>Motivo</th><th>Permiso</th><th>Ruta</th><th>Veces</th><th>Última vez</th><th>Estado</th></tr></thead>
+        <tbody id="au-body"><tr><td colspan="8" class="vacio">—</td></tr></tbody>
+      </table>
+    </div></div>
+  </section>
+</main>
+
+<script src="admin_shared.js"></script>
+<script>
+  if (!isLoggedIn()) window.location.replace('login.html');
+  renderSidebar('permisos');
+
+  let MODULOS = null;           // catálogo: { modulo: { nombre, grupo, acciones } }
+  let TODOS   = [];
+  let planes  = [], planSel = null, planDraft = null;
+  let clin    = null, clinDraft = null;
+  let auditoriaCargada = false;
+
+  const errorTexto = async res => { try { return (await res.json()).message || `Error ${res.status}`; } catch { return `Error ${res?.status || ''}`; } };
+
+  // ── Utilidades de permisos (mismo criterio que el backend) ──
+  function expandir(lista) {
+    const out = new Set();
+    for (const p of lista || []) {
+      if (p.endsWith('.*')) { const m = p.slice(0, -2); if (MODULOS[m]) Object.keys(MODULOS[m].acciones).forEach(a => out.add(m + '.' + a)); }
+      else if (TODOS.includes(p)) out.add(p);
+    }
+    return out;
+  }
+  function compactar(set) {
+    const out = [];
+    for (const [m, def] of Object.entries(MODULOS)) {
+      const acc = Object.keys(def.acciones), tiene = acc.filter(a => set.has(m + '.' + a));
+      if (tiene.length && tiene.length === acc.length) out.push(m + '.*'); else tiene.forEach(a => out.push(m + '.' + a));
+    }
+    return out;
+  }
+  const igual = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+
+  /**
+   * Dibuja la matriz. estado(p) → { on, clase, tag } · onCambio(permisos[], marcar)
+   */
+  function matriz(cont, estado, idPrefijo) {
+    const grupos = {};
+    for (const [m, def] of Object.entries(MODULOS)) (grupos[def.grupo] = grupos[def.grupo] || []).push([m, def]);
+    cont.innerHTML = Object.entries(grupos).map(([g, mods]) => `
+      <div class="grupo"><h3>${esc(g)}</h3>
+        ${mods.map(([m, def]) => {
+          const acc = Object.keys(def.acciones);
+          const todos = acc.every(a => estado(m + '.' + a).on);
+          return `<div class="mod">
+            <div class="mod-nombre">${esc(def.nombre)}
+              <button type="button" onclick="${idPrefijo}Modulo(${jsArg(m)}, ${todos ? 'false' : 'true'})">${todos ? 'Quitar todo' : 'Marcar todo'}</button></div>
+            <div class="accs">${acc.map(a => {
+              const p = m + '.' + a, e = estado(p);
+              return `<label class="acc ${e.clase || (e.on ? 'on' : '')}" title="${esc(p)}">
+                <input type="checkbox" ${e.on ? 'checked' : ''} onchange="${idPrefijo}Permiso(${jsArg(p)}, this.checked)">
+                ${esc(def.acciones[a])}${e.tag ? ` <span class="tag">${e.tag}</span>` : ''}</label>`;
+            }).join('')}</div>
+          </div>`;
+        }).join('')}
+      </div>`).join('');
+  }
+
+  // ── Pestañas ──
+  function verTab(t) {
+    document.querySelectorAll('.ptab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === 'p-' + t));
+    if (t === 'auditoria' && !auditoriaCargada) cargarAuditoria();
+  }
+
+  // ════════ PLANES ════════
+  async function cargarPlanes() {
+    const res = await adminFetch('/permisos/planes');
+    if (!res) return;
+    if (!res.ok) {
+      document.getElementById('planes-chips').innerHTML = '';
+      document.getElementById('plan-matriz').innerHTML = `<div class="vacio">${esc(await errorTexto(res))}</div>`;
+      return;
+    }
+    planes = (await res.json()).data || [];
+    if (!planSel || !planes.find(p => p.codigo === planSel)) planSel = (planes[0] || {}).codigo;
+    elegirPlan(planSel, true);
+  }
+
+  function elegirPlan(codigo, forzar) {
+    if (!forzar && planDraft && hayCambiosPlan() && !confirm('Hay cambios sin guardar en este plan. ¿Descartarlos?')) return;
+    planSel = codigo;
+    const p = planes.find(x => x.codigo === codigo);
+    planDraft = new Set(p ? p.permisos : []);
+    document.getElementById('planes-chips').innerHTML = planes.map(x => `
+      <button class="plan-chip ${x.codigo === codigo ? 'on' : ''}" onclick="elegirPlan(${jsArg(x.codigo)})">
+        <b>${esc(x.nombre)}${x.activo ? '' : ' (inactivo)'}</b>
+        <span>${x.permisos.length} de ${TODOS.length} permisos · ${x.clinicas} clínica(s)</span>
+      </button>`).join('');
+    pintarPlan();
+  }
+
+  const hayCambiosPlan = () => { const p = planes.find(x => x.codigo === planSel); return p && !igual(planDraft, new Set(p.permisos)); };
+
+  function pintarPlan() {
+    const p = planes.find(x => x.codigo === planSel);
+    if (!p) { document.getElementById('plan-matriz').innerHTML = '<div class="vacio">No hay planes.</div>'; return; }
+    const avisos = [];
+    if (p.origen === 'semilla') avisos.push('<div class="aviso info">Este plan todavía usa los permisos por defecto del sistema (no se han guardado cambios).</div>');
+    if (p.clinicas) avisos.push(`<div class="aviso warn">Los cambios se aplican de inmediato a las <b>${p.clinicas}</b> clínica(s) con este plan. Si quitas algo, sus roles lo conservan guardado, pero sus usuarios dejan de poder usarlo.</div>`);
+    document.getElementById('plan-aviso').innerHTML = avisos.join('');
+    const original = new Set(p.permisos);
+    matriz(document.getElementById('plan-matriz'), perm => {
+      const on = planDraft.has(perm), antes = original.has(perm);
+      if (on && !antes)  return { on, clase: 'extra',   tag: 'nuevo' };
+      if (!on && antes)  return { on, clase: 'quitado', tag: 'se quita' };
+      return { on };
+    }, 'plan');
+    const cambios = hayCambiosPlan();
+    document.getElementById('plan-cuenta').textContent =
+      `${planDraft.size} de ${TODOS.length} permisos${cambios ? ' · cambios sin guardar' : ''}`;
+    document.getElementById('plan-guardar').disabled = !cambios;
+  }
+  function planPermiso(p, on) { on ? planDraft.add(p) : planDraft.delete(p); pintarPlan(); }
+  function planModulo(m, on) { Object.keys(MODULOS[m].acciones).forEach(a => on ? planDraft.add(m + '.' + a) : planDraft.delete(m + '.' + a)); pintarPlan(); }
+
+  async function guardarPlan() {
+    const btn = document.getElementById('plan-guardar');
+    btn.disabled = true;
+    const res = await adminFetch(`/permisos/planes/${encodeURIComponent(planSel)}`, { method: 'PUT', body: { permisos: compactar(planDraft) } });
+    if (!res) return;
+    if (!res.ok) { toast(await errorTexto(res), 'error'); btn.disabled = false; return; }
+    toast('Permisos del plan guardados.');
+    await cargarPlanes();
+  }
+
+  async function restablecerPlan() {
+    const p = planes.find(x => x.codigo === planSel);
+    if (!p || !confirm(`¿Restablecer «${p.nombre}» a los permisos por defecto del sistema?`)) return;
+    const res = await adminFetch(`/permisos/planes/${encodeURIComponent(planSel)}/restablecer`, { method: 'POST' });
+    if (!res) return;
+    if (!res.ok) { toast(await errorTexto(res), 'error'); return; }
+    toast('Plan restablecido.');
+    await cargarPlanes();
+  }
+
+  // ════════ POR CLÍNICA ════════
+  async function cargarTenants() {
+    const res = await adminFetch('/tenants');
+    if (!res?.ok) return;
+    const rows = ((await res.json()).data || []).slice().sort((a, b) => String(a.nombre_clinica || a.slug).localeCompare(String(b.nombre_clinica || b.slug)));
+    const ops = rows.map(t => `<option value="${t.id}">${esc(t.nombre_clinica || t.slug)}</option>`).join('');
+    document.getElementById('cl-tenant').insertAdjacentHTML('beforeend', ops);
+    document.getElementById('au-tenant').insertAdjacentHTML('beforeend', ops);
+    const pedido = new URLSearchParams(location.search).get('clinica');
+    if (pedido && rows.some(t => String(t.id) === pedido)) {
+      document.getElementById('cl-tenant').value = pedido;
+      verTab('clinica');
+      cargarClinica();
+    }
+  }
+
+  async function cargarClinica() {
+    const id = document.getElementById('cl-tenant').value;
+    const cuerpo = document.getElementById('cl-cuerpo');
+    if (!id) { clin = null; cuerpo.innerHTML = '<div class="card vacio">Elige una clínica para ver y ajustar su techo de permisos.</div>'; return; }
+    cuerpo.innerHTML = '<div class="card vacio"><div class="spinner"></div></div>';
+    const res = await adminFetch(`/permisos/clinica/${id}`);
+    if (!res) return;
+    if (!res.ok) { cuerpo.innerHTML = `<div class="card vacio">${esc(await errorTexto(res))}</div>`; return; }
+    clin = (await res.json()).data;
+    clin.planSet = new Set(clin.plan.permisos);
+    clinDraft = new Set(clin.efectivos);
+    const modoTxt = { off: 'Sin control', auditar: 'Auditar (solo anota)', estricto: 'Estricto (bloquea)' };
+    cuerpo.innerHTML = `
+      <div class="card" style="margin-bottom:1rem">
+        <div class="resumen">
+          <div><div class="k">Plan</div><div class="v">${esc(clin.plan.nombre)}</div></div>
+          <div><div class="k">Incluye el plan</div><div class="v">${clin.plan.permisos.length} permisos</div></div>
+          <div><div class="k">Excepciones</div><div class="v" id="cl-n-extras">${clin.extras.length}</div></div>
+          <div><div class="k">Control de plan</div>
+            <select id="cl-modo" style="margin-top:4px;width:100%" onchange="pintarClinica()">
+              <option value="">Por defecto del servidor (${esc(modoTxt[clin.modo_global] || clin.modo_global)})</option>
+              <option value="off">${modoTxt.off}</option>
+              <option value="auditar">${modoTxt.auditar}</option>
+              <option value="estricto">${modoTxt.estricto}</option>
+            </select></div>
+        </div>
+        <p style="font-size:.76rem;color:var(--text-faint);line-height:1.45">
+          El modo solo afecta el <b>techo del plan</b>: lo que el rol de cada usuario no permite se bloquea siempre.
+          En «auditar» la clínica puede usar lo que su plan no incluye, pero queda anotado en Auditoría.</p>
+      </div>
+      <div class="leyenda">
+        <span class="acc on">Incluido en el plan</span>
+        <span class="acc extra">Agregado a esta clínica <span class="tag">+</span></span>
+        <span class="acc quitado">Quitado a esta clínica <span class="tag">−</span></span>
+        <span class="acc">No incluido</span>
+      </div>
+      <div class="card" id="cl-matriz"></div>
+      <div class="pie">
+        <span class="cuenta" id="cl-cuenta"></span>
+        <input id="cl-motivo" placeholder="Motivo de las excepciones nuevas (opcional)" maxlength="200" style="min-width:240px;flex:1"/>
+        <button class="btn-ghost" onclick="clinDraft = new Set(clin.planSet); pintarClinica()">Quitar excepciones</button>
+        <button class="btn-primary" id="cl-guardar" onclick="guardarClinica()" disabled>Guardar</button>
+      </div>`;
+    document.getElementById('cl-modo').value = clin.modo || '';
+    pintarClinica();
+  }
+
+  /** Excepciones = diferencia entre lo marcado y el plan */
+  function extrasDelBorrador() {
+    const agregar = new Set([...clinDraft].filter(p => !clin.planSet.has(p)));
+    const quitar  = new Set([...clin.planSet].filter(p => !clinDraft.has(p)));
+    const motivoAnterior = Object.fromEntries(clin.extras.map(e => [e.permiso + '|' + e.tipo, e.motivo]));
+    const motivoNuevo = (document.getElementById('cl-motivo')?.value || '').trim() || null;
+    const fila = tipo => p => ({ permiso: p, tipo, motivo: motivoAnterior[p + '|' + tipo] ?? motivoNuevo });
+    return [...compactar(agregar).map(fila('agregar')), ...compactar(quitar).map(fila('quitar'))];
+  }
+
+  function hayCambiosClinica() {
+    const modo = document.getElementById('cl-modo').value || null;
+    return !igual(clinDraft, new Set(clin.efectivos)) || modo !== (clin.modo || null);
+  }
+
+  function pintarClinica() {
+    if (!clin) return;
+    matriz(document.getElementById('cl-matriz'), p => {
+      const on = clinDraft.has(p), enPlan = clin.planSet.has(p);
+      if (on && !enPlan)  return { on, clase: 'extra', tag: '+' };
+      if (!on && enPlan)  return { on, clase: 'quitado', tag: '−' };
+      return { on };
+    }, 'clin');
+    const extras = extrasDelBorrador();
+    document.getElementById('cl-n-extras').textContent = extras.length;
+    document.getElementById('cl-cuenta').textContent =
+      `${clinDraft.size} permisos disponibles para sus roles${hayCambiosClinica() ? ' · cambios sin guardar' : ''}`;
+    document.getElementById('cl-guardar').disabled = !hayCambiosClinica();
+  }
+  function clinPermiso(p, on) { on ? clinDraft.add(p) : clinDraft.delete(p); pintarClinica(); }
+  function clinModulo(m, on) { Object.keys(MODULOS[m].acciones).forEach(a => on ? clinDraft.add(m + '.' + a) : clinDraft.delete(m + '.' + a)); pintarClinica(); }
+
+  async function guardarClinica() {
+    const btn = document.getElementById('cl-guardar');
+    const modo = document.getElementById('cl-modo').value || null;
+    if (modo === 'estricto' && clin.modo !== 'estricto' &&
+        !confirm('En modo estricto la clínica recibirá un error al usar lo que su plan no incluye. ¿Revisaste la Auditoría de esta clínica?')) return;
+    btn.disabled = true;
+    const res = await adminFetch(`/permisos/clinica/${clin.clinica.id}`, { method: 'PUT', body: { extras: extrasDelBorrador(), modo } });
+    if (!res) return;
+    if (!res.ok) { toast(await errorTexto(res), 'error'); btn.disabled = false; return; }
+    toast('Permisos de la clínica guardados.');
+    await cargarClinica();
+  }
+
+  // ════════ AUDITORÍA ════════
+  async function cargarAuditoria() {
+    auditoriaCargada = true;
+    const tb = document.getElementById('au-body');
+    tb.innerHTML = '<tr><td colspan="8" class="vacio"><div class="spinner"></div></td></tr>';
+    const q = new URLSearchParams({ dias: document.getElementById('au-dias').value });
+    const t = document.getElementById('au-tenant').value, m = document.getElementById('au-motivo').value;
+    if (t) q.set('tenant_id', t);
+    if (m) q.set('motivo', m);
+    const res = await adminFetch('/permisos/auditoria?' + q);
+    if (!res) return;
+    if (!res.ok) { tb.innerHTML = `<tr><td colspan="8" class="vacio">${esc(await errorTexto(res))}</td></tr>`; return; }
+    const rows = (await res.json()).data || [];
+    if (!rows.length) { tb.innerHTML = '<tr><td colspan="8" class="vacio">Sin accesos bloqueados ni anotados en este periodo.</td></tr>'; return; }
+    tb.innerHTML = rows.map(r => `<tr>
+      <td>${esc(r.slug)}</td>
+      <td>${esc(r.rol)}</td>
+      <td><span class="badge" style="background:var(--${r.motivo === 'plan' ? 'violet' : 'info'}-bg);color:var(--${r.motivo === 'plan' ? 'violet' : 'info'}-text)">${esc(r.motivo)}</span></td>
+      <td class="mono">${esc(r.permiso)}</td>
+      <td class="mono">${esc(r.metodo)} ${esc(r.ruta)}</td>
+      <td>${fNum(r.veces)}</td>
+      <td style="white-space:nowrap">${fDateTime(r.ultima_vez)}</td>
+      <td>${r.bloqueado
+        ? '<span class="badge" style="background:var(--danger-bg);color:var(--danger-text)">Bloqueado</span>'
+        : '<span class="badge" style="background:var(--warn-bg);color:var(--warn-text)">Solo anotado</span>'}</td>
+    </tr>`).join('');
+  }
+
+  // ── Inicio ──
+  window.addEventListener('beforeunload', e => {
+    if ((planDraft && hayCambiosPlan()) || (clin && hayCambiosClinica())) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  (async () => {
+    const res = await adminFetch('/permisos/catalogo');
+    if (!res) return;
+    if (!res.ok) { document.getElementById('plan-matriz').innerHTML = `<div class="vacio">${esc(await errorTexto(res))}</div>`; return; }
+    MODULOS = (await res.json()).data.modulos;
+    TODOS = Object.entries(MODULOS).flatMap(([m, d]) => Object.keys(d.acciones).map(a => m + '.' + a));
+    await Promise.all([cargarPlanes(), cargarTenants()]);
+  })();
+</script>
+</body>
+</html>

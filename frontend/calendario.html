@@ -990,7 +990,7 @@ function irAAtenderCal() {
 // ══════════════════════════════════════════════════════════════════
 async function cargarVets() {
   try {
-    var res = await api('/usuarios?rol=veterinario&rol2=veterinario_recepcionista&rol3=groomer');
+    var res = await api('/usuarios?profesionales=1');
     _vets   = res?.ok ? (await res.json()).data || [] : [];
     var opts = '<option value="">Todos los veterinarios</option>' +
       opcionesProfesionales(_vets, 'estetica');   // filtro: todos, cada uno con su rol

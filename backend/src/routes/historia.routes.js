@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { obtenerBlobsExamenes, borrarBlobsExamenes } = require('./examenes.routes'); // ← NUEVO: limpiar archivos de exámenes en Azure
 
@@ -317,7 +318,7 @@ router.put('/:id/seguimientos/:segId', auditMiddleware('historia_clinica:actuali
 });
 
 // DELETE /api/v1/historia/:id/seguimientos/:segId
-router.delete('/:id/seguimientos/:segId', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.delete('/:id/seguimientos/:segId', requirePermiso('historia.eliminar'), async (req, res, next) => {
   try {
     // ← NUEVO: guardar rutas de archivos de exámenes antes de borrar (los registros caen por CASCADE)
     const blobsExamenes = await obtenerBlobsExamenes(req.db, { seguimientoId: req.params.segId });
@@ -331,7 +332,7 @@ router.delete('/:id/seguimientos/:segId', authorize('admin', 'veterinario', 'vet
 });
 
 // DELETE /api/v1/historia/:id
-router.delete('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'), auditMiddleware('historia_clinica:eliminado', 'historia_clinica'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('historia.eliminar'), auditMiddleware('historia_clinica:eliminado', 'historia_clinica'), async (req, res, next) => {
   try {
     const [h] = await req.db.query('SELECT id FROM historia_clinica WHERE id = ?', [req.params.id]);
     if (!h) return res.status(404).json({ success: false, message: 'Consulta no encontrada.' });

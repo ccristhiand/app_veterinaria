@@ -253,7 +253,7 @@ const pad2 = n => String(n).padStart(2, '0');
 const ymd  = d => `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
 // 'YYYY-MM-DD' → '07 nov 2026' (sin corrimiento por zona horaria)
 const fDia = s => s ? new Date(`${s}T00:00:00Z`).toLocaleDateString('es-PE', { day:'2-digit', month:'short', year:'numeric', timeZone:'UTC' }) : '—';
-const esAdmin = () => JSON.parse(localStorage.getItem('vet_user') || '{}').rol === 'admin';
+const esAdmin = () => permite('gastos.categorias', ['admin']);   // gestiona los tipos de gasto
 const hexBg = (hex, a) => { try { return hexToRgba(hex || '#64748b', a); } catch { return '#f1f5f9'; } };
 
 document.addEventListener('DOMContentLoaded', async () => {

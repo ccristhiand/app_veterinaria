@@ -134,10 +134,10 @@ function esExamen(s) { return CATS_EXAMEN.includes(s.categoria); }
 
 document.addEventListener('DOMContentLoaded', () => {
   const user = initPage({ activePage:'servicios', title:'Servicios', subtitle:'Catálogo de precios' });
-  esAdmin = user?.rol === 'admin';
+  esAdmin = permite('servicios.editar', ['admin']);   // editar / activar en las tarjetas
 
-  // Recepcionista solo puede ver — ocultar botón crear
-  if (!esAdmin) {
+  // Sin permiso de crear: ocultar botón
+  if (!permite('servicios.crear', ['admin'])) {
     document.getElementById('btn-nuevo').style.display = 'none';
   }
 

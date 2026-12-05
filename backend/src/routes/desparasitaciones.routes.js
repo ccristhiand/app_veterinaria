@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const router = Router();
 router.use(authenticate);
@@ -25,7 +26,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // ── POST /api/v1/desparasitaciones ───────────────────────────
-router.post('/', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.post('/', requirePermiso('preventivo.crear'), async (req, res, next) => {
   try {
     const { mascota_id, cita_id, tipo, producto, dosis, fecha_aplicacion, proxima_dosis, notas } = req.body;
     if (!mascota_id || !producto || !fecha_aplicacion) {
@@ -46,7 +47,7 @@ router.post('/', authorize('admin', 'veterinario', 'veterinario_recepcionista'),
 });
 
 // ── PUT /api/v1/desparasitaciones/:id ────────────────────────
-router.put('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.put('/:id', requirePermiso('preventivo.editar'), async (req, res, next) => {
   try {
     const { tipo, producto, dosis, fecha_aplicacion, proxima_dosis, notas } = req.body;
     await req.db.query(
@@ -59,7 +60,7 @@ router.put('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'
 });
 
 // ── DELETE /api/v1/desparasitaciones/:id ─────────────────────
-router.delete('/:id', authorize('admin', 'veterinario', 'veterinario_recepcionista'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('preventivo.eliminar'), async (req, res, next) => {
   try {
     await req.db.query('DELETE FROM desparasitaciones WHERE id=?', [req.params.id]);
     return res.json({ success: true, message: 'Desparasitación eliminada.' });

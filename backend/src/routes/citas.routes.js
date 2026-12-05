@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirTenant } = require('../sockets/emitir');
 
@@ -184,7 +185,6 @@ router.patch('/:id/estado', auditMiddleware('citas:actualizado', 'citas'), async
 // ── Eliminación de citas ──────────────────────────────────────────
 // Solo se elimina una cita que NO tuvo atención. Si ya se atendió (consulta, estética,
 // comprobante, o quedó en curso/completada) se rechaza: forma parte del historial.
-const ROLES_ELIMINAR_CITA = ['admin', 'recepcionista', 'veterinario', 'veterinario_recepcionista'];
 
 async function analizarEliminacion(db, id) {
   const [cita] = await db.query(
@@ -217,7 +217,7 @@ async function analizarEliminacion(db, id) {
 }
 
 // GET /api/v1/citas/:id/eliminable — verificación previa para el modal
-router.get('/:id/eliminable', authorize(...ROLES_ELIMINAR_CITA), async (req, res, next) => {
+router.get('/:id/eliminable', requirePermiso('citas.eliminar'), async (req, res, next) => {
   try {
     const r = await analizarEliminacion(req.db, req.params.id);
     if (!r) return res.status(404).json({ success: false, message: 'Cita no encontrada.' });
@@ -227,7 +227,7 @@ router.get('/:id/eliminable', authorize(...ROLES_ELIMINAR_CITA), async (req, res
 });
 
 // DELETE /api/v1/citas/:id   { motivo? }
-router.delete('/:id', authorize(...ROLES_ELIMINAR_CITA), auditMiddleware('citas:eliminado', 'citas'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('citas.eliminar'), auditMiddleware('citas:eliminado', 'citas'), async (req, res, next) => {
   try {
     const r = await analizarEliminacion(req.db, req.params.id);
     if (!r) return res.status(404).json({ success: false, message: 'Cita no encontrada.' });

@@ -1,7 +1,8 @@
 'use strict';
 
 const { Router } = require('express');
-const { authenticate, authorize } = require('../middlewares/auth.middleware');
+const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 
 
@@ -23,7 +24,7 @@ router.get('/', async (req, res, next) => {
 
 const DESC_MAX = 2000;   // servicios_catalogo.descripcion es TEXT (v20)
 
-router.post('/', authorize('admin'), auditMiddleware('servicios:creado', 'servicios'), async (req, res, next) => {
+router.post('/', requirePermiso('servicios.crear'), auditMiddleware('servicios:creado', 'servicios'), async (req, res, next) => {
   try {
     const { nombre, categoria, precio, descripcion } = req.body;
     if (!nombre?.trim()) return res.status(422).json({ success: false, message: 'Nombre obligatorio.' });
@@ -36,7 +37,7 @@ router.post('/', authorize('admin'), auditMiddleware('servicios:creado', 'servic
   } catch (err) { next(err); }
 });
 
-router.put('/:id', authorize('admin'), auditMiddleware('servicios:actualizado', 'servicios'), async (req, res, next) => {
+router.put('/:id', requirePermiso('servicios.editar'), auditMiddleware('servicios:actualizado', 'servicios'), async (req, res, next) => {
   try {
     const { nombre, categoria, precio, descripcion, activo } = req.body;
     if (descripcion?.length > DESC_MAX) return res.status(422).json({ success: false, message: `La descripción admite hasta ${DESC_MAX} caracteres.` });
@@ -48,7 +49,7 @@ router.put('/:id', authorize('admin'), auditMiddleware('servicios:actualizado', 
   } catch (err) { next(err); }
 });
 
-router.patch('/:id/toggle', authorize('admin'), async (req, res, next) => {
+router.patch('/:id/toggle', requirePermiso('servicios.editar'), async (req, res, next) => {
   try {
     const { activo } = req.body;
     await req.db.query(
@@ -59,7 +60,7 @@ router.patch('/:id/toggle', authorize('admin'), async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.delete('/:id', authorize('admin'), auditMiddleware('servicios:eliminado', 'servicios'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('servicios.eliminar'), auditMiddleware('servicios:eliminado', 'servicios'), async (req, res, next) => {
   try {
     await req.db.query('UPDATE servicios_catalogo SET activo=0 WHERE id=?', [req.params.id]);
     return res.json({ success: true, message: 'Servicio desactivado.' });

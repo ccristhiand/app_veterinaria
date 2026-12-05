@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <!-- PWA: app instalable (js/pwa.js cambia el manifest por el de la clínica en producción) -->
+  <link rel="manifest" href="/manifest.webmanifest"/>
+  <meta name="theme-color" content="#0d3b2e"/>
+  <meta name="mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+  <meta name="apple-mobile-web-app-title" content="VetClinic"/>
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"/>
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png"/>
+  <script src="js/pwa.js" defer></script>
+  <title>VetClinic — Roles y permisos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <script src="js/shared.js"></script>
+  <script src="js/layout.js"></script>
+  <style>
+    .rl-wrap   { display:grid; grid-template-columns: 260px 1fr; gap:1.3rem; align-items:start; }
+    @media (max-width: 1199px) { .rl-wrap { grid-template-columns: 1fr; } }
+    @media (max-width: 1199px) { #rl-lista { display:grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:.5rem; } #rl-lista .rl-item + .rl-item { margin-top:0; } }
+    .rl-item   { display:block; width:100%; text-align:left; padding:.75rem .9rem; border:1px solid var(--line);
+                 border-radius:.85rem; background:#fff; cursor:pointer; transition:all .12s; }
+    .rl-item:hover  { border-color: var(--green-500); }
+    .rl-item.activo { border-color: var(--green-600); background: var(--green-50); box-shadow: 0 0 0 2px rgba(16,185,129,.15); }
+    .rl-item + .rl-item { margin-top:.5rem; }
+    .rl-nombre { font-weight:700; font-size:.86rem; color:var(--ink); }
+    .rl-meta   { font-size:.7rem; color:var(--ink-faint); margin-top:.15rem; }
+    .rl-tag    { display:inline-block; font-size:.6rem; font-weight:700; padding:.1rem .45rem; border-radius:999px;
+                 background:#f1f5f9; color:#475569; margin-left:.3rem; vertical-align:middle; }
+    .rl-grupo  { font-size:.68rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--ink-soft);
+                 margin:1.1rem 0 .4rem; }
+    .rl-mod    { display:flex; flex-direction:column; gap:.45rem; padding:.6rem .7rem; border:1px solid var(--line);
+                 border-radius:.75rem; background:#fff; }
+    .rl-mod + .rl-mod { margin-top:.4rem; }
+    .rl-mod-nombre { font-weight:700; font-size:.8rem; display:flex; align-items:center; gap:.45rem; }
+    .rl-acciones   { display:flex; flex-wrap:wrap; gap:.35rem .5rem; }
+    .rl-acc { display:inline-flex; align-items:center; gap:.3rem; font-size:.74rem; padding:.22rem .55rem;
+              border:1px solid var(--line); border-radius:999px; cursor:pointer; user-select:none; background:#fafcfa; }
+    .rl-acc:has(input:checked) { background: var(--green-50); border-color: var(--green-500); color: var(--green-700); font-weight:600; }
+    .rl-acc.bloq { opacity:.55; cursor:not-allowed; background:#f8fafc; }
+    .rl-acc input { accent-color: var(--green-600); }
+    .rl-mod.fuera { background:#f8fafc; }
+    .rl-nota { font-size:.76rem; border-radius:.75rem; padding:.6rem .85rem; }
+  </style>
+</head>
+<body style="display:flex;height:100vh;overflow:hidden">
+<div id="main-content" class="page">
+
+  <div class="page-head">
+    <div>
+      <h2>🛡️ Roles y permisos</h2>
+      <p>Define qué puede hacer cada rol dentro de lo que incluye tu plan</p>
+    </div>
+    <button onclick="nuevoRol()" class="vbtn vbtn-primary">＋ Nuevo rol</button>
+  </div>
+
+  <div id="rl-aviso"></div>
+
+  <div class="rl-wrap">
+    <!-- Lista de roles -->
+    <div class="vcard vcard-pad">
+      <p class="rl-grupo" style="margin-top:0">Roles</p>
+      <div id="rl-lista"><div class="vempty"><div class="vspinner"></div><p>Cargando…</p></div></div>
+    </div>
+
+    <!-- Editor -->
+    <div class="vcard vcard-pad" id="rl-editor">
+      <div class="vempty" style="padding:3rem 0"><span class="icon">🛡️</span><p>Elige un rol de la lista o crea uno nuevo.</p></div>
+    </div>
+  </div>
+</div>
+
+<script>
+var R = { roles: [], catalogo: {}, plan: null, planSet: new Set(), actual: null };
+var ROL_BASE_TXT = {
+  veterinario: 'Veterinario', recepcionista: 'Recepcionista',
+  veterinario_recepcionista: 'Veterinario + Recepción', groomer: 'Groomer',
+};
+
+document.addEventListener('DOMContentLoaded', function () {
+  var user = initPage({ activePage: 'roles', title: 'Roles y permisos', subtitle: 'Gestión de accesos' });
+  if (!user) return;
+  cargar();
+});
+
+async function cargar(seleccionarId) {
+  var res = await api('/roles');
+  if (!res) return;
+  var json = await res.json();
+  if (!document.getElementById('rl-lista')) return;   // la página quedó en "Sin acceso"
+  if (!res.ok) {
+    document.getElementById('rl-lista').innerHTML = '';
+    document.getElementById('rl-editor').innerHTML =
+      '<div class="vempty" style="padding:3rem 0"><span class="icon">🔒</span><p>' + esc(json.message || 'No se pudieron cargar los roles.') + '</p></div>';
+    return;
+  }
+  R.roles    = json.data.roles;
+  R.catalogo = json.data.catalogo;
+  R.plan     = json.data.plan;
+  R.planSet  = new Set(json.data.plan.permisos || []);
+  document.getElementById('rl-aviso').innerHTML =
+    '<div class="rl-nota" style="margin-bottom:1rem;background:var(--green-50);border:1px solid var(--green-200);color:var(--green-700)">' +
+    '📦 Plan <b>' + esc(R.plan.nombre || R.plan.codigo) + '</b>: lo marcado con 🔒 no está incluido en tu plan y no se puede activar.</div>';
+  pintarLista();
+  var id = seleccionarId || (R.actual && R.actual.id);
+  var r = R.roles.find(function (x) { return x.id === id; });
+  if (r) editar(r.id);
+}
+
+function pintarLista() {
+  document.getElementById('rl-lista').innerHTML = R.roles.map(function (r) {
+    var tag = r.es_admin ? '<span class="rl-tag">👑 total</span>'
+            : r.es_sistema ? '<span class="rl-tag">sistema</span>' : '';
+    if (!r.activo) tag += '<span class="rl-tag" style="background:#fee2e2;color:#b91c1c">inactivo</span>';
+    var n = r.usuarios_activos || 0;
+    return '<button type="button" class="rl-item' + (R.actual && R.actual.id === r.id ? ' activo' : '') + '" onclick="editar(' + r.id + ')">' +
+      '<div class="rl-nombre">' + esc(r.nombre) + tag + '</div>' +
+      '<div class="rl-meta">' + n + ' usuario' + (n === 1 ? '' : 's') + ' activo' + (n === 1 ? '' : 's') +
+      (r.atiende_citas ? ' · atiende citas' : '') + '</div></button>';
+  }).join('');
+}
+
+// ── Editor ───────────────────────────────────────────────────────
+function editar(id) {
+  var r = R.roles.find(function (x) { return x.id === id; });
+  if (!r) return;
+  R.actual = { id: r.id, nombre: r.nombre, descripcion: r.descripcion || '', es_sistema: !!r.es_sistema,
+               es_admin: !!r.es_admin, atiende_citas: !!r.atiende_citas, rol_base: r.rol_base,
+               activo: !!r.activo, usuarios: r.usuarios || 0, permisos: new Set(r.permisos || []) };
+  pintarLista();
+  pintarEditor();
+}
+
+function nuevoRol(copiarDe) {
+  var base = copiarDe ? R.roles.find(function (x) { return x.id === copiarDe; }) : R.roles.find(function (x) { return x.codigo === 'recepcionista'; });
+  R.actual = {
+    id: null, nombre: copiarDe ? 'Copia de ' + base.nombre : '', descripcion: copiarDe ? (base.descripcion || '') : '',
+    es_sistema: false, es_admin: false, atiende_citas: base ? !!base.atiende_citas : false,
+    rol_base: base ? (base.codigo || base.rol_base) : 'recepcionista', activo: true, usuarios: 0,
+    permisos: new Set(base ? base.permisos.filter(function (p) { return R.planSet.has(p); }) : []),
+  };
+  if (R.actual.rol_base === 'admin') R.actual.rol_base = 'recepcionista';
+  pintarLista();
+  pintarEditor();
+}
+
+function pintarEditor() {
+  var a = R.actual;
+  var soloLectura = a.es_admin;
+  var cab = '';
+
+  if (a.es_admin) {
+    cab += '<div class="rl-nota" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">' +
+           '👑 El <b>Administrador</b> siempre tiene todo lo que incluye el plan. No se puede modificar.</div>';
+  }
+
+  var baseOpts = Object.keys(ROL_BASE_TXT).map(function (k) {
+    return '<option value="' + k + '"' + (a.rol_base === k ? ' selected' : '') + '>' + ROL_BASE_TXT[k] + '</option>';
+  }).join('');
+
+  cab += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
+    '<div><label class="vlabel">Nombre *</label>' +
+      '<input id="rl-nombre" class="vinput" maxlength="60" value="' + esc(a.nombre) + '"' + (a.es_sistema ? ' disabled' : '') + ' placeholder="Ej. Cajero"/></div>' +
+    (a.es_sistema ? '<div></div>' :
+      '<div><label class="vlabel">Basado en *</label><select id="rl-base" class="vinput">' + baseOpts + '</select>' +
+      '<p style="font-size:.65rem;color:var(--ink-faint);margin-top:.25rem">Algunas partes del sistema todavía se rigen por este rol.</p></div>') +
+    '<div class="sm:col-span-2"><label class="vlabel">Descripción</label>' +
+      '<input id="rl-desc" class="vinput" maxlength="255" value="' + esc(a.descripcion) + '"' + (soloLectura ? ' disabled' : '') + ' placeholder="¿Para quién es este rol?"/></div>' +
+    '<label class="sm:col-span-2" style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;cursor:pointer">' +
+      '<input type="checkbox" id="rl-atiende"' + (a.atiende_citas ? ' checked' : '') + (soloLectura ? ' disabled' : '') + ' style="accent-color:var(--green-600)"/>' +
+      '<span><b>Atiende citas</b> — sus usuarios aparecen como profesionales en la agenda y el calendario</span></label>' +
+    '</div>';
+
+  // Matriz de permisos por grupo
+  var grupos = {};
+  Object.keys(R.catalogo).forEach(function (m) {
+    var g = R.catalogo[m].grupo;
+    (grupos[g] = grupos[g] || []).push(m);
+  });
+  var matriz = Object.keys(grupos).map(function (g) {
+    return '<p class="rl-grupo">' + esc(g) + '</p>' + grupos[g].map(function (m) { return filaModulo(m, soloLectura); }).join('');
+  }).join('');
+
+  var pie = '';
+  if (!soloLectura) {
+    pie = '<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1.3rem;padding-top:1rem;border-top:1px solid var(--line)">' +
+      (a.id && !a.es_sistema ? '<button class="vbtn vbtn-danger-ghost" onclick="eliminarRol()">🗑️ Eliminar</button>' : '') +
+      (a.id ? '<button class="vbtn vbtn-ghost" onclick="nuevoRol(' + a.id + ')">⧉ Copiar como nuevo rol</button>' : '') +
+      '<button class="vbtn vbtn-primary" onclick="guardarRol()">💾 ' + (a.id ? 'Guardar cambios' : 'Crear rol') + '</button></div>';
+  } else if (a.id) {
+    pie = '<div style="display:flex;justify-content:flex-end;margin-top:1.3rem">' +
+      '<button class="vbtn vbtn-ghost" onclick="nuevoRol(' + a.id + ')">⧉ Copiar como nuevo rol</button></div>';
+  }
+
+  document.getElementById('rl-editor').innerHTML =
+    '<h3 style="font-weight:800;font-size:1rem;margin-bottom:1rem">' + (a.id ? '✏️ ' + esc(a.nombre) : '＋ Nuevo rol') + '</h3>' +
+    cab + '<div style="margin-top:.4rem">' + matriz + '</div>' + pie;
+}
+
+function filaModulo(m, soloLectura) {
+  var def = R.catalogo[m];
+  var a = R.actual;
+  var acciones = Object.keys(def.acciones);
+  var enPlan = acciones.some(function (x) { return R.planSet.has(m + '.' + x); });
+  var chips = acciones.map(function (acc) {
+    var cod = m + '.' + acc;
+    var bloq = !R.planSet.has(cod);
+    var marcado = a.es_admin ? !bloq : a.permisos.has(cod);
+    return '<label class="rl-acc' + (bloq ? ' bloq' : '') + '"' + (bloq ? ' title="No incluido en tu plan"' : '') + '>' +
+      '<input type="checkbox" data-cod="' + cod + '"' + (marcado ? ' checked' : '') + (bloq || soloLectura ? ' disabled' : '') +
+      ' onchange="marcar(this)"/>' + (bloq ? '🔒 ' : '') + esc(def.acciones[acc]) + '</label>';
+  }).join('');
+  var todo = !soloLectura && enPlan
+    ? '<button type="button" class="vlink" style="font-size:.66rem;font-weight:600;color:var(--green-700)" onclick="marcarModulo(\'' + m + '\')">todo</button>'
+    : '';
+  return '<div class="rl-mod' + (enPlan ? '' : ' fuera') + '">' +
+    '<div class="rl-mod-nombre">' + (enPlan ? '' : '🔒 ') + esc(def.nombre) + ' ' + todo + '</div>' +
+    '<div class="rl-acciones">' + chips + '</div></div>';
+}
+
+// Marcar una acción también marca "Ver" del módulo; desmarcar "Ver" desmarca el resto.
+function marcar(el) {
+  var cod = el.getAttribute('data-cod');
+  var m = cod.split('.')[0], acc = cod.split('.')[1];
+  var tieneVer = R.catalogo[m].acciones.ver !== undefined;
+  if (el.checked) {
+    R.actual.permisos.add(cod);
+    if (tieneVer && acc !== 'ver' && R.planSet.has(m + '.ver')) R.actual.permisos.add(m + '.ver');
+  } else {
+    R.actual.permisos.delete(cod);
+    if (acc === 'ver') Object.keys(R.catalogo[m].acciones).forEach(function (x) { R.actual.permisos.delete(m + '.' + x); });
+  }
+  sincronizarChecks();
+}
+
+function marcarModulo(m) {
+  var cods = Object.keys(R.catalogo[m].acciones).map(function (x) { return m + '.' + x; })
+    .filter(function (c) { return R.planSet.has(c); });
+  var todos = cods.every(function (c) { return R.actual.permisos.has(c); });
+  cods.forEach(function (c) { todos ? R.actual.permisos.delete(c) : R.actual.permisos.add(c); });
+  sincronizarChecks();
+}
+
+function sincronizarChecks() {
+  document.querySelectorAll('#rl-editor input[data-cod]').forEach(function (i) {
+    if (!i.disabled) i.checked = R.actual.permisos.has(i.getAttribute('data-cod'));
+  });
+}
+
+async function guardarRol() {
+  var a = R.actual;
+  var nombre = (document.getElementById('rl-nombre').value || '').trim();
+  if (!a.es_sistema && !nombre) { toast('Ponle un nombre al rol.', 'warning'); return; }
+  var body = {
+    nombre: nombre,
+    descripcion: document.getElementById('rl-desc').value,
+    atiende_citas: document.getElementById('rl-atiende').checked,
+    permisos: Array.from(a.permisos),
+  };
+  var base = document.getElementById('rl-base');
+  if (base) body.rol_base = base.value;
+
+  var res = await api(a.id ? '/roles/' + a.id : '/roles', { method: a.id ? 'PUT' : 'POST', body: body });
+  if (!res) return;
+  var json = await res.json();
+  if (!res.ok) { toast(json.message || 'No se pudo guardar.', 'warning'); return; }
+  toast(a.id ? 'Rol actualizado.' : 'Rol creado.', 'success');
+  cargarPermisos(true);   // por si cambió el rol del propio usuario
+  await cargar(a.id || (json.data && json.data.id));
+}
+
+async function eliminarRol() {
+  var a = R.actual;
+  var ok = await vconfirm({ titulo: '¿Eliminar el rol "' + a.nombre + '"?', mensaje: 'Esta acción no se puede deshacer.', labelOk: 'Eliminar', tipo: 'danger' });
+  if (!ok) return;
+  var res = await api('/roles/' + a.id, { method: 'DELETE' });
+  if (!res) return;
+  var json = await res.json();
+  if (!res.ok) { toast(json.message || 'No se pudo eliminar.', 'warning'); return; }
+  toast('Rol eliminado.', 'success');
+  R.actual = null;
+  document.getElementById('rl-editor').innerHTML =
+    '<div class="vempty" style="padding:3rem 0"><span class="icon">🛡️</span><p>Elige un rol de la lista o crea uno nuevo.</p></div>';
+  await cargar();
+}
+</script>
+</body>
+</html>
