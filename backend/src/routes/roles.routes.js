@@ -12,8 +12,8 @@
  * no incluye no se pueden activar, pero si el rol ya los tenía (la clínica bajó de
  * plan) se conservan: vuelven a valer cuando la clínica sube de plan.
  *
- * rol_base: los roles propios necesitan un rol fijo equivalente (usuarios.rol) porque
- * parte de la API todavía decide por rol (hasta la fase 3). Se copia del rol de origen.
+ * rol_base: se deduce de los permisos (ya no se elige). Solo es el respaldo de usuarios.rol;
+ * lo que el rol puede hacer lo decide únicamente su matriz de permisos.
  */
 
 const { Router } = require('express');
@@ -27,7 +27,16 @@ const router = Router();
 router.use(authenticate);
 const GESTIONAR = requirePermiso('roles.gestionar');
 
-const ROLES_BASE = ['veterinario', 'recepcionista', 'veterinario_recepcionista', 'groomer'];
+/**
+ * usuarios.rol de los usuarios de un rol propio. Ya NO limita nada (manda la matriz de permisos);
+ * solo es el respaldo si algún día faltan los roles configurables. Nunca 'groomer'.
+ */
+function rolBaseDe(permisos) {
+  const s = new Set(permisos);
+  const clinico = s.has('historia.crear') || s.has('historia.editar');
+  const ventas  = ['facturacion.crear', 'punto_venta.usar', 'caja.ver'].some(p => s.has(p));
+  return clinico ? (ventas ? 'veterinario_recepcionista' : 'veterinario') : 'recepcionista';
+}
 const err422 = (res, message) => res.status(422).json({ success: false, message });
 const SOLO_ADMIN = { success: false, code: 'SIN_PERMISO', message: 'Solo un administrador puede crear o modificar roles con acceso completo.' };
 const esAdminReq = req => !!req.acceso?.rol?.es_admin;
@@ -112,15 +121,14 @@ router.post('/', GESTIONAR, auditMiddleware('roles:creado', 'roles'), async (req
     const nombre = txt(req.body.nombre, 60);
     const descripcion = txt(req.body.descripcion, 255) || null;
     const completo = !!req.body.acceso_completo;   // igual al Administrador
-    const rolBase = completo ? 'admin' : req.body.rol_base;
     if (!nombre) return err422(res, 'El nombre del rol es obligatorio.');
     if (completo && !esAdminReq(req)) return res.status(403).json(SOLO_ADMIN);
-    if (!completo && !ROLES_BASE.includes(rolBase)) return err422(res, 'Indica en qué rol se basa (veterinario, recepcionista, …).');
 
     const [existe] = await req.db.query('SELECT id FROM roles WHERE nombre = ?', [nombre]);
     if (existe) return err422(res, 'Ya existe un rol con ese nombre.');
 
     const permisos = completo ? [] : permisosAGuardar(req.body.permisos, [], techo(req));
+    const rolBase = completo ? 'admin' : rolBaseDe(permisos);
     let id;
     await req.db.withTransaction(async conn => {
       const [r] = await conn.execute(
@@ -148,11 +156,6 @@ router.put('/:id', GESTIONAR, auditMiddleware('roles:actualizado', 'roles'), asy
     const descripcion = req.body.descripcion !== undefined ? (txt(req.body.descripcion, 255) || null) : rol.descripcion;
     const atiende = req.body.atiende_citas !== undefined ? (req.body.atiende_citas ? 1 : 0) : rol.atiende_citas;
     const activo  = req.body.activo !== undefined ? (req.body.activo ? 1 : 0) : rol.activo;
-    let rolBase = rol.rol_base;
-    if (!rol.es_sistema && !rol.es_admin && req.body.rol_base !== undefined) {
-      if (!ROLES_BASE.includes(req.body.rol_base)) return err422(res, 'Rol base inválido.');
-      rolBase = req.body.rol_base;
-    }
 
     if (nombre !== rol.nombre) {
       const [existe] = await req.db.query('SELECT id FROM roles WHERE nombre = ? AND id <> ?', [nombre, rol.id]);
@@ -167,6 +170,8 @@ router.put('/:id', GESTIONAR, auditMiddleware('roles:actualizado', 'roles'), asy
     const permisos = rol.es_admin ? [] : Array.isArray(req.body.permisos)   // acceso completo: no guarda permisos
       ? permisosAGuardar(req.body.permisos, anteriores, techo(req))
       : anteriores;
+    // Rol propio: el respaldo se recalcula con lo que tiene (antes lo elegía "Basado en")
+    const rolBase = (!rol.es_sistema && !rol.es_admin) ? rolBaseDe(permisos) : rol.rol_base;
 
     await req.db.withTransaction(async conn => {
       await conn.execute(

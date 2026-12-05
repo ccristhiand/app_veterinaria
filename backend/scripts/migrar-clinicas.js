@@ -183,6 +183,8 @@ async function main() {
         database: t.db_name,
         connectTimeout: 15000,
       });
+      // Algunos servidores traen sql_safe_updates=1: bloquea UPDATE con JOIN aunque el WHERE sea correcto
+      await conn.query('SET SESSION sql_safe_updates = 0');
       for (const m of migraciones) {
         for (let i = 0; i < m.sentencias.length; i++) {
           try {

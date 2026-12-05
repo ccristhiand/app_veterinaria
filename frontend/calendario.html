@@ -1037,7 +1037,7 @@ function abrirNuevaCita(fecha, hora) {
 function cerrarModalNcita() { closeModal('modal-ncita'); _ncPropSel=null; _ncMascSel=null; }
 
 function selTipoNC(tipo) {
-  if (JSON.parse(localStorage.getItem('vet_user') || '{}').rol === 'groomer') tipo = 'estetica'; // el groomer solo agenda estética
+  if (esGroomerSistema()) tipo = 'estetica'; // el groomer solo agenda estética
   document.getElementById('nc-tipo').value = tipo;
   Object.keys(TIPOS).forEach(t => {
     var btn = document.getElementById('nc-tipo-'+t);

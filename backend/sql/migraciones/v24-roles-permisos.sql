@@ -251,4 +251,4 @@ PREPARE st FROM @sql; EXECUTE st; DEALLOCATE PREPARE st;
 -- Cada usuario queda con el rol del sistema equivalente a su rol actual
 UPDATE usuarios u JOIN roles r ON r.codigo = u.rol
    SET u.rol_id = r.id
- WHERE u.rol_id IS NULL;
+ WHERE u.rol_id IS NULL AND u.id > 0;

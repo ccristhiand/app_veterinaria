@@ -177,6 +177,15 @@ function puede(req, permiso) {
 
 const tieneModulo = (set, modulo) => [...set].some(p => p.startsWith(`${modulo}.`));
 
+/**
+ * ¿Tiene el rol Groomer DEL SISTEMA? Los roles propios nunca lo son: valen solo por sus permisos.
+ * Sin roles configurables (clínica sin v24 o rol desactivado), por usuarios.rol.
+ */
+function esGroomerSistema(req) {
+  const r = req.acceso?.rol;
+  return r && r.id ? r.codigo === 'groomer' : req.user?.rol === 'groomer';
+}
+
 function invalidarTenant(tenantId) {
   cachePlan.delete(tenantId);
   for (const k of cacheRol.keys()) if (k.startsWith(`${tenantId}:`)) cacheRol.delete(k);
@@ -184,6 +193,6 @@ function invalidarTenant(tenantId) {
 function invalidarPlan() { cachePlan.clear(); }
 
 module.exports = {
-  accesoDe, puede, permisosDeRol, tieneModulo, tenantIdDe, invalidarTenant, invalidarPlan,
+  accesoDe, puede, permisosDeRol, tieneModulo, esGroomerSistema, tenantIdDe, invalidarTenant, invalidarPlan,
   planBase, extrasDeTenant, aplicarExtras,
 };

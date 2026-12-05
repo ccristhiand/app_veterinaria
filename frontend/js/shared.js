@@ -837,6 +837,12 @@ function permite(lista, rolesLegado) {
   return puedeAlguno(lista);
 }
 
+/** ¿Tiene el rol Groomer DEL SISTEMA? (los roles propios valen solo por sus permisos) */
+function esGroomerSistema() {
+  const p = permisosActuales();
+  return p && p.rol && p.rol.id ? p.rol.codigo === 'groomer' : getUser().rol === 'groomer';
+}
+
 /** ¿El plan de la clínica incluye el permiso? (para distinguir "tu plan" de "tu rol") */
 function planIncluye(codigo) {
   const p = permisosActuales();

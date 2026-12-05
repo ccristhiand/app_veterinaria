@@ -4,7 +4,8 @@ const jwt    = require('jsonwebtoken');
 const logger = require('../config/logger');
 const { contextoSede } = require('../services/sede.service');
 const { controlarAcceso } = require('./permisos.middleware');
-const { puede } = require('../services/permisos.service');
+const { puede, permisosDeRol, tieneModulo, esGroomerSistema } = require('../services/permisos.service');
+const { RUTA_MODULO } = require('../config/permisos.catalogo');
 
 const ACCESS_SECRET  = process.env.JWT_SECRET         || 'vetclinic-secret-key';
 const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'vetclinic-refresh-key';
@@ -22,6 +23,9 @@ const ACCESO_GROOMER = {
 
 function groomerPuede(req) {
   const modulo = (req.baseUrl || '').split('/').pop();
+  // Módulos que el administrador le dio al rol Groomer en "Roles y permisos"
+  const delCatalogo = RUTA_MODULO[modulo];
+  if (delCatalogo && tieneModulo(permisosDeRol(req), delCatalogo)) return true;
   const acceso = ACCESO_GROOMER[modulo] || '';
   if (req.method === 'GET' || req.method === 'HEAD') return acceso.includes('r');
   if (req.method === 'DELETE') return acceso.includes('d');
@@ -53,13 +57,15 @@ async function authenticate(req, res, next) {
     }
 
     req.user = user;
-    if (user.rol === 'groomer' && !groomerPuede(req)) {
-      return res.status(403).json({ success: false, message: 'Tu rol (Groomer) no tiene acceso a esta sección.' });
-    }
 
     // Permisos por plan y rol (carga req.acceso). En modo 'auditar' solo anota.
     const bloqueo = await controlarAcceso(req);
     if (bloqueo) return res.status(403).json(bloqueo);
+
+    // Rol Groomer del sistema: solo estética y lo que el admin le agregue (los roles propios no pasan por aquí)
+    if (esGroomerSistema(req) && !groomerPuede(req)) {
+      return res.status(403).json({ success: false, message: 'Tu rol (Groomer) no tiene acceso a esta sección.' });
+    }
 
     req.sede = await contextoSede(req.db, user, req.headers['x-sede-id'], puede(req, 'sedes.ver_todas'));
     if (req.sede.headerInvalido) {

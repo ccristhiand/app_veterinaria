@@ -5,8 +5,8 @@ let citaId     = null;
 let motivoCita = null;
 let recetaN    = 0;
 
-// Groomer: en esta página solo trabaja la pestaña Estética (sin consultas, vacunas ni histórico)
-const ES_GROOMER = (JSON.parse(localStorage.getItem('vet_user') || '{}').rol === 'groomer');
+// Sin permiso de historia clínica (p. ej. Groomer): solo la pestaña Estética (sin consultas, vacunas ni histórico)
+const ES_GROOMER = !permite('historia.ver', ['admin','veterinario','recepcionista','veterinario_recepcionista']);
 
 const ssMascotaId = sessionStorage.getItem('historia_mascota_id');
 const ssCitaId    = sessionStorage.getItem('historia_cita_id');

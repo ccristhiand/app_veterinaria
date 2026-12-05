@@ -5,6 +5,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirTenant } = require('../sockets/emitir');
+const { esGroomerSistema } = require('../services/permisos.service');
 
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
 
@@ -39,7 +40,7 @@ router.get('/', async (req, res, next) => {
     if (veterinario_id) { sql += ' AND c.veterinario_id = ?';  params.push(veterinario_id); }
     if (mascota_id)     { sql += ' AND c.mascota_id = ?';      params.push(mascota_id); }
     if (tipo_cita)      { sql += ' AND c.tipo_cita = ?';       params.push(tipo_cita); }
-    if (req.user.rol === 'groomer') sql += " AND c.tipo_cita = 'estetica'";
+    if (esGroomerSistema(req)) sql += " AND c.tipo_cita = 'estetica'";
     if (search) {
       sql += ` AND (m.nombre LIKE ? OR p.nombre LIKE ? OR p.apellido LIKE ?
                OR p.dni LIKE ? OR p.telefono LIKE ? OR c.motivo LIKE ?)`;
@@ -54,7 +55,7 @@ router.get('/', async (req, res, next) => {
 });
 
 // Groomer: solo trabaja con citas de estética (las ve, crea, edita y cambia de estado)
-const esGroomer = req => req.user?.rol === 'groomer';
+const esGroomer = esGroomerSistema;
 async function citaAjenaAlGroomer(req) {
   if (!esGroomer(req)) return false;
   const [c] = await req.db.query('SELECT tipo_cita FROM citas WHERE id = ?', [req.params.id]);

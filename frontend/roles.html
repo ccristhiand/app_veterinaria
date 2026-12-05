@@ -166,18 +166,9 @@ function pintarEditor() {
            (puedeTocarAdmin ? ' Puedes cambiarle el nombre, la descripción o desactivarlo.' : ' Solo un administrador puede modificarlo.') + '</div>';
   }
 
-  var baseOpts = Object.keys(ROL_BASE_TXT).map(function (k) {
-    return '<option value="' + k + '"' + (a.rol_base === k ? ' selected' : '') + '>' + ROL_BASE_TXT[k] + '</option>';
-  }).join('');
-
   var bloqDatos = adminSistema || (a.es_admin && !puedeTocarAdmin);
   var dis = bloqDatos ? ' disabled' : '';
   var campoBase = '<div></div>';
-  if (!a.es_sistema && !a.es_admin && !a.completo) {
-    campoBase = '<div><label class="vlabel">Basado en *</label><select id="rl-base" class="vinput">' + baseOpts + '</select>' +
-      '<p style="font-size:.65rem;color:var(--ink-faint);margin-top:.25rem">Groomer limita a estética (sin historia, inventario ni caja). ' +
-      'Para quien también vende y cobra, usa Recepcionista o Veterinario + Recepción.</p></div>';
-  }
 
   cab += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
     '<div><label class="vlabel">Nombre *</label>' +
@@ -290,8 +281,6 @@ async function guardarRol() {
   if (!a.id && a.completo) body.acceso_completo = true;
   var activo = document.getElementById('rl-activo');
   if (activo) body.activo = activo.checked;
-  var base = document.getElementById('rl-base');
-  if (base) body.rol_base = base.value;
 
   var res = await api(a.id ? '/roles/' + a.id : '/roles', { method: a.id ? 'PUT' : 'POST', body: body });
   if (!res) return;

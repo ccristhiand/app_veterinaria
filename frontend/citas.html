@@ -426,7 +426,7 @@ function quitarFila(id) {
 
 // ── Selector de tipo de cita ──────────────────────────────────────
 function selTipo(tipo) {
-  if (JSON.parse(localStorage.getItem('vet_user') || '{}').rol === 'groomer') tipo = 'estetica'; // el groomer solo agenda estética
+  if (esGroomerSistema()) tipo = 'estetica'; // el groomer solo agenda estética
   _tipoCitaSel = tipo;
   document.getElementById('c-tipo').value = tipo;
   Object.keys(TIPOS_CITA).forEach(t => {
