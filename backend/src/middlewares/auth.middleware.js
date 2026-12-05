@@ -16,7 +16,7 @@ const REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'vetclinic-refresh-key'
  * No tiene acceso a historia clínica, exámenes, facturación, caja, inventario, reportes ni WhatsApp.
  */
 const ACCESO_GROOMER = {
-  auth: 'r', usuarios: 'r', tenant: 'r', branding: 'r', empresa: 'r', sedes: 'r', servicios: 'r',
+  auth: 'r', permisos: 'r', usuarios: 'r', tenant: 'r', branding: 'r', empresa: 'r', sedes: 'r', servicios: 'r',
   integracion: 'r', carnet: 'r', vacunas: 'r', desparasitaciones: 'r',
   notificaciones: 'rw', citas: 'rw', propietarios: 'rw', mascotas: 'rw', estetica: 'rw', asistencia: 'rw',
 };
