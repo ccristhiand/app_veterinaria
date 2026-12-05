@@ -140,7 +140,7 @@ router.post('/', auditMiddleware('citas:creado', 'citas'), async (req, res, next
 });
 
 // PUT /api/v1/citas/:id
-router.put('/:id', auditMiddleware('citas:actualizado', 'citas'), async (req, res, next) => {
+router.put('/:id', requirePermiso('citas.editar'), auditMiddleware('citas:actualizado', 'citas'), async (req, res, next) => {
   try {
     const { fecha_hora, duracion_min, motivo, notas, estado, veterinario_id,
             tipo_cita } = req.body;
@@ -169,7 +169,7 @@ router.put('/:id', auditMiddleware('citas:actualizado', 'citas'), async (req, re
 });
 
 // PATCH /api/v1/citas/:id/estado
-router.patch('/:id/estado', auditMiddleware('citas:actualizado', 'citas'), async (req, res, next) => {
+router.patch('/:id/estado', requirePermiso('citas.cancelar'), auditMiddleware('citas:actualizado', 'citas'), async (req, res, next) => {
   try {
     const { estado } = req.body;
     if (await citaAjenaAlGroomer(req))

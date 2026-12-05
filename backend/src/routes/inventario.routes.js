@@ -331,6 +331,35 @@ router.patch('/:id', requirePermiso('inventario.ajustar_stock'), auditMiddleware
   } catch (err) { next(err); }
 });
 
+// ── POST /api/v1/inventario/:id/ingreso — solo SUMA stock ────────
+// Ingreso de mercadería sin factura: no permite bajar ni corregir el saldo
+// (eso es inventario.ajustar_stock). Queda en la auditoría con usuario, fecha y motivo.
+router.post('/:id/ingreso', requirePermiso('inventario.ingresar', 'inventario.ajustar_stock'),
+  auditMiddleware('inventario:ingreso', 'inventario'), async (req, res, next) => {
+  try {
+    const cantF = parseFloat(req.body?.cantidad);
+    if (isNaN(cantF) || cantF <= 0)
+      return res.status(422).json({ success: false, message: 'Ingresa una cantidad mayor a 0.' });
+    const motivo = String(req.body?.motivo || '').trim().slice(0, 200);
+
+    const [item] = await req.db.query(
+      'SELECT nombre, cantidad, unidad, sede_id FROM inventario WHERE id=?', [req.params.id]
+    );
+    if (!item) return res.status(404).json({ success: false, message: 'Ítem no encontrado.' });
+    exigirAcceso(req, item.sede_id);
+
+    await req.db.query('UPDATE inventario SET cantidad = cantidad + ?, updated_at=NOW() WHERE id=?', [cantF, req.params.id]);
+    const [nuevo] = await req.db.query('SELECT cantidad, stock_minimo FROM inventario WHERE id=?', [req.params.id]);
+
+    return res.json({
+      success: true,
+      message: `✅ Ingreso registrado: +${cantF} ${item.unidad || ''}`.trim(),
+      data: { id: parseInt(req.params.id), ingreso: cantF, motivo: motivo || null,
+              cantidad: parseFloat(nuevo?.cantidad), stock_minimo: nuevo?.stock_minimo },
+    });
+  } catch (err) { next(err); }
+});
+
 // ── DELETE /api/v1/inventario/:id ────────────────────────────────
 router.delete('/:id', requirePermiso('inventario.eliminar'), auditMiddleware('inventario:eliminado','inventario'), async (req, res, next) => {
   try {

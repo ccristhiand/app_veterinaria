@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Citas</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -405,8 +405,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // ── Eliminar cita (solo si no tuvo atención; el modal explica si no se puede) ──
 function puedeEliminarCitas() {
-  var rol = JSON.parse(localStorage.getItem('vet_user') || '{}').rol;
-  return ['admin','recepcionista','veterinario','veterinario_recepcionista'].includes(rol);
+  return permite('citas.eliminar', ['admin','recepcionista','veterinario','veterinario_recepcionista']);
 }
 function pedirEliminarCita(id) {
   eliminarCita(id, { onEliminada: function(idElim) {
@@ -565,10 +564,12 @@ function rowHTML(c) {
           'onmouseover="this.style.opacity=\'.85\'" onmouseout="this.style.opacity=\'1\'">'+
           (TIPOS_CITA[tipo]?.icon||'🩺')+' Atender</button>'
         : '') +
-        (puedAtender ?
+        (puedAtender && permite('citas.editar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']) ?
           '<button class="vlink" onclick="abrirEditarCita('+c.id+')" style="font-size:.7rem;color:var(--sky)">✏️ Editar</button>'
         : '') +
-        '<button class="vlink" onclick="abrirEstado('+c.id+',\''+c.estado+'\')" style="font-size:.7rem">Cambiar estado</button>' +
+        (permite('citas.cancelar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']) ?
+          '<button class="vlink" onclick="abrirEstado('+c.id+',\''+c.estado+'\')" style="font-size:.7rem">Cambiar estado</button>'
+        : '') +
         (puedeEliminarCitas() ?
           '<button class="vlink" onclick="pedirEliminarCita('+c.id+')" style="font-size:.7rem;color:#e11d48">🗑️ Eliminar</button>'
         : '') +

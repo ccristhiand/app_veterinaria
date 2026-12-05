@@ -1,5 +1,5 @@
 -- ============================================================
--- VETNETCODIP SaaS — TENANT SCHEMA v24
+-- VETNETCODIP SaaS — TENANT SCHEMA v25
 -- v6:  + sedes (multi-sedes) + sede_id en tablas operativas
 -- v7:  + tipo_documento en propietarios + historia_seguimientos + estetica_fotos
 -- v8:  + pruebas_complementarias + eutanasia/internamiento en catalogo
@@ -27,6 +27,7 @@
 -- v22: + usuario_sedes (un usuario con varias sedes) + empresa_config.gastos_afectan_caja
 -- v23: + compras / compras_detalle (compras de inventario con costo promedio ponderado) + inventario.lote
 -- v24: + roles / rol_permisos (roles configurables) + usuarios.rol_id
+-- v25: + roles.rol_base admite admin (roles propios con acceso completo) + permiso inventario.ingresar
 -- v18: + WhatsApp Meta (API oficial): wa_meta_plantillas, wa_meta_conversaciones, wa_meta_mensajes
 --       + wa_mensajes_log.proveedor / wamid / estados entregado y leido
 --       + wa_campanas.proveedor / meta_plantilla_id
@@ -61,8 +62,8 @@ CREATE TABLE IF NOT EXISTS roles (
   es_sistema    TINYINT(1)    NOT NULL DEFAULT 0,
   es_admin      TINYINT(1)    NOT NULL DEFAULT 0,
   atiende_citas TINYINT(1)    NOT NULL DEFAULT 0,
-  rol_base      ENUM('veterinario','recepcionista','veterinario_recepcionista','groomer') NULL DEFAULT NULL
-                COMMENT 'Roles propios: rol fijo equivalente para la API mientras dure la transición',
+  rol_base      ENUM('admin','veterinario','recepcionista','veterinario_recepcionista','groomer') NULL DEFAULT NULL
+                COMMENT 'Roles propios: rol fijo equivalente (usuarios.rol). admin = acceso completo',
   activo        TINYINT(1)    NOT NULL DEFAULT 1,
   created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -85,7 +86,7 @@ INSERT IGNORE INTO roles (codigo, nombre, descripcion, es_sistema, es_admin, ati
   ('veterinario_recepcionista', 'Veterinario + Recepción', 'Atención médica más ventas, caja y gastos.', 1, 0, 1),
   ('groomer', 'Groomer', 'Estética: sus citas de baño y corte, clientes y mascotas.', 1, 0, 1);
 
--- Veterinario (38 permisos)
+-- Veterinario (39 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -115,6 +116,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ingresar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso
@@ -128,7 +130,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'propietarios.ver' AS permiso
 ) p WHERE r.codigo = 'veterinario';
 
--- Recepcionista (42 permisos)
+-- Recepcionista (43 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -160,6 +162,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ingresar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso
@@ -175,7 +178,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'recepcionista';
 
--- Veterinario + Recepción (52 permisos)
+-- Veterinario + Recepción (53 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -214,6 +217,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
+  UNION ALL SELECT 'inventario.ingresar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso

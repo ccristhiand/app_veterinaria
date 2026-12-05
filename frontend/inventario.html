@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Inventario</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <!-- SheetJS para template Excel y carga masiva -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -28,13 +28,13 @@
   <div class="page-head" style="flex-wrap:wrap;gap:.75rem">
     <div><h2>📦 Inventario</h2><p>Medicamentos, vacunas e insumos con alertas en tiempo real</p></div>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-      <button onclick="descargarTemplate()" class="vbtn vbtn-ghost">📥 Template Excel</button>
-      <button onclick="document.getElementById('input-excel').click()" class="vbtn vbtn-ghost">📤 Carga masiva</button>
+      <button onclick="descargarTemplate()" class="vbtn vbtn-ghost" data-permiso="inventario.importar">📥 Template Excel</button>
+      <button onclick="document.getElementById('input-excel').click()" class="vbtn vbtn-ghost" data-permiso="inventario.importar">📤 Carga masiva</button>
       <input type="file" id="input-excel" accept=".xlsx,.xls" style="display:none" onchange="procesarExcel(this)"/>
       <button onclick="abrirHistorialCompras()" class="vbtn vbtn-ghost">📚 Compras</button>
-      <button onclick="abrirCompra()" class="vbtn vbtn-ghost" id="btn-registrar-compra"
+      <button onclick="abrirCompra()" class="vbtn vbtn-ghost" id="btn-registrar-compra" data-permiso="compras.crear"
         style="border-color:#bfdbfe;color:#1d4ed8;background:#eff6ff">🧾 Registrar compra</button>
-      <button onclick="abrirNuevo()" class="vbtn vbtn-primary">＋ Nuevo Ítem</button>
+      <button onclick="abrirNuevo()" class="vbtn vbtn-primary" data-permiso="inventario.crear">＋ Nuevo Ítem</button>
     </div>
   </div>
 
@@ -278,6 +278,10 @@
         </div>
       </div>
 
+      <p id="stock-solo-ingreso" class="hidden" style="font-size:.75rem;color:var(--ink-soft);background:var(--green-50);border:1px solid var(--green-200);border-radius:.6rem;padding:.5rem .7rem">
+        ➕ Tu rol solo puede <b>sumar</b> mercadería. Para corregir o bajar el stock, pídeselo a un administrador.
+      </p>
+
       <div>
         <label class="vlabel" id="stock-cant-label">Nueva cantidad total</label>
         <input id="stock-cant" type="number" min="0" step="0.5" class="vinput"
@@ -285,6 +289,11 @@
         <p style="font-size:.72rem;color:var(--ink-faint);margin-top:.3rem" id="stock-preview">
           El stock quedará en: —
         </p>
+      </div>
+
+      <div id="stock-motivo-box">
+        <label class="vlabel">Motivo / referencia <span style="font-weight:400;color:var(--ink-faint)">(opcional)</span></label>
+        <input id="stock-motivo" class="vinput" maxlength="200" placeholder="Ej. Ingreso sin factura, guía 001-234"/>
       </div>
 
       <p style="font-size:.75rem;color:var(--ink-soft)">
@@ -774,15 +783,29 @@ function renderTabla(items) {
       </td>
       <td>
         <div style="display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;white-space:nowrap">
-          <button class="vlink" onclick="abrirEditar(${i.id})"
-            style="font-size:.74rem;color:var(--sky)">✏️ Editar</button>
-          <button class="vlink" onclick="abrirStock(${i.id},'${esc(i.nombre)}',${cant},${minimo},'${esc(i.unidad||'')}')"
-            style="font-size:.74rem;color:var(--green-600)">🔄 Stock</button>
+          ${INV_PUEDE.editar ? `<button class="vlink" onclick="abrirEditar(${i.id})"
+            style="font-size:.74rem;color:var(--sky)">✏️ Editar</button>` : ''}
+          ${INV_PUEDE.ajustar || INV_PUEDE.ingresar ? `<button class="vlink" onclick="abrirStock(${i.id},'${esc(i.nombre)}',${cant},${minimo},'${esc(i.unidad||'')}')"
+            style="font-size:.74rem;color:var(--green-600)">${INV_PUEDE.ajustar ? '🔄 Stock' : '➕ Ingreso'}</button>` : ''}
         </div>
       </td>
     </tr>`;
   }).join('');
 }
+
+// ── Qué puede hacer el usuario en inventario (la API también lo controla) ──
+var INV_ROLES = ['admin','veterinario','recepcionista','veterinario_recepcionista'];
+var INV_PUEDE = {};
+function calcularPermisosInventario() {
+  INV_PUEDE = {
+    editar  : permite('inventario.editar', INV_ROLES),
+    ajustar : permite('inventario.ajustar_stock', INV_ROLES),
+    ingresar: permite('inventario.ingresar', INV_ROLES),
+    eliminar: permite('inventario.eliminar', ['admin']),
+  };
+}
+calcularPermisosInventario();
+document.addEventListener('permisos:cargados', function () { calcularPermisosInventario(); if (typeof cargar === 'function') cargar(); });
 
 // ── Nuevo ítem ────────────────────────────────────────────────────
 function abrirNuevo() {
@@ -929,8 +952,13 @@ function abrirStock(id, nombre, cantidad, minimo, unidad) {
   document.getElementById('stock-minimo-txt').textContent = `${minimo} ${unidad}`;
   document.getElementById('stock-cant').value        = '';
   document.getElementById('stock-preview').textContent = 'El stock quedará en: —';
-  // Reset radio
-  document.querySelector('input[name="stock-tipo"][value="establecer"]').checked = true;
+  // Reset radio: sin permiso de ajuste solo queda "Agregar" (ingreso)
+  var soloIngreso = !INV_PUEDE.ajustar;
+  document.getElementById('lbl-establecer').style.display = soloIngreso ? 'none' : '';
+  document.getElementById('lbl-restar').style.display     = soloIngreso ? 'none' : '';
+  document.getElementById('stock-solo-ingreso').classList.toggle('hidden', !soloIngreso);
+  document.getElementById('stock-motivo').value = '';
+  document.querySelector('input[name="stock-tipo"][value="' + (soloIngreso ? 'agregar' : 'establecer') + '"]').checked = true;
   actualizarLabelStock();
   openModal('modal-stock');
 }
@@ -975,6 +1003,21 @@ async function actualizarStock() {
   const valor = parseFloat(document.getElementById('stock-cant').value);
 
   if (isNaN(valor) || valor < 0) { toast('Ingresa una cantidad válida.','warning'); return; }
+
+  if (tipo === 'agregar') {
+    if (valor <= 0) { toast('Ingresa una cantidad mayor a 0.','warning'); return; }
+    try {
+      const res  = await api(`/inventario/${id}/ingreso`, { method:'POST',
+        body:{ cantidad: valor, motivo: document.getElementById('stock-motivo').value } });
+      if (!res) return;
+      const data = await res.json();
+      if (!res.ok) { toast(data.message||'Error.','danger'); return; }
+      toast(data.message || '✅ Ingreso registrado.', 'success');
+      closeModal('modal-stock');
+      cargar();
+    } catch { toast('Error de conexión.','danger'); }
+    return;
+  }
 
   const actual = stockItemActual?.cantidad || 0;
   let cantidad;

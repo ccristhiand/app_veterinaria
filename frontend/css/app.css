@@ -944,3 +944,6 @@ body:has(.vmodal-backdrop:not(.hidden):not([style*="display: none"]):not([style*
   0%, 100% { opacity: 1;   transform: scale(1);    }
   50%       { opacity: .5; transform: scale(1.2); }
 }
+
+/* Elementos ocultos por permiso (aplicarPermisosDOM): ganan a display de .vbtn, etc. */
+[data-permiso][hidden] { display: none !important; }

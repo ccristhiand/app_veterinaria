@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Facturación</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -977,8 +977,8 @@ async function cargarFacturas() {
           '<button class="vlink" onclick="verFactura('+f.id+')" style="font-size:.72rem">👁️ Ver</button>' +
           (f.estado==='pendiente'?'<button class="vlink" onclick="abrirPagar('+f.id+','+parseFloat(f.total)+','+(parseFloat(f.pagado)||0)+')" style="font-size:.72rem;color:#15803d">💳 '+(esParcial?'Cobrar saldo':'Cobrar')+'</button>':'') +
           (f.estado!=='anulado' && f.sunat_estado==='0'?'<button class="vlink" onclick="emitirSUNAT('+f.id+',\''+esc(f.numero)+'\')" style="font-size:.72rem;color:#d97706">📤 SUNAT</button>':'') +
-          (f.estado!=='anulado' && !f.sunat_estado?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',false)" style="font-size:.72rem;color:#be123c">🚫 Anular</button>':'') +
-          (f.sunat_estado==='0'?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',true)" style="font-size:.72rem;color:#6d28d9">📋 N.Créd.</button>':'') +
+          (f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',false)" style="font-size:.72rem;color:#be123c">🚫 Anular</button>':'') +
+          (f.sunat_estado==='0' && permite('facturacion.anular_fe',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',true)" style="font-size:.72rem;color:#6d28d9">📋 N.Créd.</button>':'') +
         '</td>' +
       '</tr>';
     }).join('');
@@ -1015,7 +1015,7 @@ async function cargarFacturas() {
           <div style="display:flex;gap:.4rem;flex-wrap:wrap;padding-top:.5rem;border-top:1px solid var(--line)">
             <button class="vbtn vbtn-ghost" onclick="verFactura(${f.id})" style="font-size:.75rem;padding:.38rem .75rem;flex:1">👁️ Ver</button>
             ${f.estado==='pendiente' ? `<button class="vbtn vbtn-primary" onclick="abrirPagar(${f.id},${parseFloat(f.total)},${parseFloat(f.pagado)||0})" style="font-size:.75rem;padding:.38rem .75rem;flex:1">💳 ${esParcial?'Cobrar saldo':'Cobrar'}</button>` : ''}
-            ${f.estado!=='anulado' && !f.sunat_estado ? `<button class="vbtn" onclick="abrirAnular(${f.id},'${esc(f.numero)}','${esc(f.propietario_nombre)}',${parseFloat(f.total)},false)" style="font-size:.75rem;padding:.38rem .75rem;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;flex:1">🚫 Anular</button>` : ''}
+            ${f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin']) ? `<button class="vbtn" onclick="abrirAnular(${f.id},'${esc(f.numero)}','${esc(f.propietario_nombre)}',${parseFloat(f.total)},false)" style="font-size:.75rem;padding:.38rem .75rem;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;flex:1">🚫 Anular</button>` : ''}
           </div>
         </div>`;
       }).join('');

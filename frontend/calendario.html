@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Calendario</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -906,9 +906,8 @@ function verCita(c) {
     '<div style="margin-top:.25rem">'+badgeEstado(c.estado)+'</div>';
 
   // Botones de acción
-  var rolCal = JSON.parse(localStorage.getItem('vet_user') || '{}').rol;
   var foot = '';
-  if (['admin','recepcionista','veterinario','veterinario_recepcionista'].includes(rolCal)) {
+  if (permite('citas.eliminar', ['admin','recepcionista','veterinario','veterinario_recepcionista'])) {
     foot += '<button onclick="eliminarCitaCal('+c.id+')" class="vbtn vbtn-danger-ghost" style="margin-right:auto">🗑️ Eliminar</button>';
   }
   foot += '<button onclick="closeModal(\'modal-ver-cita\')" class="vbtn vbtn-ghost">Cerrar</button>';
@@ -917,7 +916,8 @@ function verCita(c) {
     foot += '<button onclick="closeModal(\'modal-ver-cita\');abrirAtenderCal()" '+
       'class="vbtn vbtn-primary">'+tipo.icon+' Atender</button>';
   }
-  // Cambio de estado rápido
+  // Cambio de estado rápido (permiso citas.cancelar)
+  if (permite('citas.cancelar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']))
   foot += '<select onchange="cambiarEstadoCita('+c.id+',this.value)" class="vinput" style="font-size:.75rem;width:auto;padding:.35rem .6rem">'+
     ['pendiente','confirmada','en_curso','completada','cancelada'].map(s =>
       '<option value="'+s+'"'+(s===c.estado?' selected':'')+'>'+s+'</option>'

@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Roles y permisos</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -145,35 +145,59 @@ function nuevoRol(copiarDe) {
     permisos: new Set(base ? base.permisos.filter(function (p) { return R.planSet.has(p); }) : []),
   };
   if (R.actual.rol_base === 'admin') R.actual.rol_base = 'recepcionista';
+  R.actual.completo = !!(base && base.es_admin && copiarDe && isAdmin());
   pintarLista();
   pintarEditor();
 }
 
 function pintarEditor() {
   var a = R.actual;
-  var soloLectura = a.es_admin;
+  var adminSistema = a.es_admin && a.es_sistema;          // el Administrador: no se toca
+  var soloLectura = a.es_admin;                            // acceso completo: la matriz no se edita
+  var puedeTocarAdmin = isAdmin();                         // solo un admin crea/edita roles de acceso completo
   var cab = '';
 
-  if (a.es_admin) {
+  if (adminSistema) {
     cab += '<div class="rl-nota" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">' +
            '👑 El <b>Administrador</b> siempre tiene todo lo que incluye el plan. No se puede modificar.</div>';
+  } else if (a.es_admin) {
+    cab += '<div class="rl-nota" style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;margin-bottom:1rem">' +
+           '👑 <b>Acceso completo</b>: igual al Administrador, tiene todo lo que incluye el plan.' +
+           (puedeTocarAdmin ? ' Puedes cambiarle el nombre, la descripción o desactivarlo.' : ' Solo un administrador puede modificarlo.') + '</div>';
   }
 
   var baseOpts = Object.keys(ROL_BASE_TXT).map(function (k) {
     return '<option value="' + k + '"' + (a.rol_base === k ? ' selected' : '') + '>' + ROL_BASE_TXT[k] + '</option>';
   }).join('');
 
+  var bloqDatos = adminSistema || (a.es_admin && !puedeTocarAdmin);
+  var dis = bloqDatos ? ' disabled' : '';
+  var campoBase = '<div></div>';
+  if (!a.es_sistema && !a.es_admin && !a.completo) {
+    campoBase = '<div><label class="vlabel">Basado en *</label><select id="rl-base" class="vinput">' + baseOpts + '</select>' +
+      '<p style="font-size:.65rem;color:var(--ink-faint);margin-top:.25rem">Groomer limita a estética (sin historia, inventario ni caja). ' +
+      'Para quien también vende y cobra, usa Recepcionista o Veterinario + Recepción.</p></div>';
+  }
+
   cab += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">' +
     '<div><label class="vlabel">Nombre *</label>' +
-      '<input id="rl-nombre" class="vinput" maxlength="60" value="' + esc(a.nombre) + '"' + (a.es_sistema ? ' disabled' : '') + ' placeholder="Ej. Cajero"/></div>' +
-    (a.es_sistema ? '<div></div>' :
-      '<div><label class="vlabel">Basado en *</label><select id="rl-base" class="vinput">' + baseOpts + '</select>' +
-      '<p style="font-size:.65rem;color:var(--ink-faint);margin-top:.25rem">Algunas partes del sistema todavía se rigen por este rol.</p></div>') +
+      '<input id="rl-nombre" class="vinput" maxlength="60" value="' + esc(a.nombre) + '"' + dis + ' placeholder="Ej. Asistente Veterinario"/></div>' +
+    campoBase +
     '<div class="sm:col-span-2"><label class="vlabel">Descripción</label>' +
-      '<input id="rl-desc" class="vinput" maxlength="255" value="' + esc(a.descripcion) + '"' + (soloLectura ? ' disabled' : '') + ' placeholder="¿Para quién es este rol?"/></div>' +
+      '<input id="rl-desc" class="vinput" maxlength="255" value="' + esc(a.descripcion) + '"' + dis + ' placeholder="¿Para quién es este rol?"/></div>' +
     '<label class="sm:col-span-2" style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;cursor:pointer">' +
-      '<input type="checkbox" id="rl-atiende"' + (a.atiende_citas ? ' checked' : '') + (soloLectura ? ' disabled' : '') + ' style="accent-color:var(--green-600)"/>' +
+      '<input type="checkbox" id="rl-atiende"' + (a.atiende_citas ? ' checked' : '') + dis + ' style="accent-color:var(--green-600)"/>' +
       '<span><b>Atiende citas</b> — sus usuarios aparecen como profesionales en la agenda y el calendario</span></label>' +
+    (!a.id && puedeTocarAdmin
+      ? '<label class="sm:col-span-2" style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;cursor:pointer">' +
+        '<input type="checkbox" id="rl-completo"' + (a.completo ? ' checked' : '') + ' onchange="R.actual.completo=this.checked;pintarEditor()" style="accent-color:var(--green-600)"/>' +
+        '<span>👑 <b>Acceso completo</b> — igual al Administrador (ej. Veterinario Administrador)</span></label>'
+      : '') +
+    (a.id && !adminSistema
+      ? '<label class="sm:col-span-2" style="display:flex;align-items:center;gap:.5rem;font-size:.8rem;cursor:pointer">' +
+        '<input type="checkbox" id="rl-activo"' + (a.activo ? ' checked' : '') + dis + ' style="accent-color:var(--green-600)"/>' +
+        '<span><b>Activo</b> — un rol inactivo no aparece al asignar usuarios (solo se puede desactivar si nadie lo usa)</span></label>'
+      : '') +
     '</div>';
 
   // Matriz de permisos por grupo
@@ -182,12 +206,13 @@ function pintarEditor() {
     var g = R.catalogo[m].grupo;
     (grupos[g] = grupos[g] || []).push(m);
   });
+  var matrizLectura = soloLectura || a.completo;
   var matriz = Object.keys(grupos).map(function (g) {
-    return '<p class="rl-grupo">' + esc(g) + '</p>' + grupos[g].map(function (m) { return filaModulo(m, soloLectura); }).join('');
+    return '<p class="rl-grupo">' + esc(g) + '</p>' + grupos[g].map(function (m) { return filaModulo(m, matrizLectura); }).join('');
   }).join('');
 
   var pie = '';
-  if (!soloLectura) {
+  if (!bloqDatos) {
     pie = '<div style="display:flex;flex-wrap:wrap;gap:.6rem;justify-content:flex-end;margin-top:1.3rem;padding-top:1rem;border-top:1px solid var(--line)">' +
       (a.id && !a.es_sistema ? '<button class="vbtn vbtn-danger-ghost" onclick="eliminarRol()">🗑️ Eliminar</button>' : '') +
       (a.id ? '<button class="vbtn vbtn-ghost" onclick="nuevoRol(' + a.id + ')">⧉ Copiar como nuevo rol</button>' : '') +
@@ -210,7 +235,7 @@ function filaModulo(m, soloLectura) {
   var chips = acciones.map(function (acc) {
     var cod = m + '.' + acc;
     var bloq = !R.planSet.has(cod);
-    var marcado = a.es_admin ? !bloq : a.permisos.has(cod);
+    var marcado = (a.es_admin || a.completo) ? !bloq : a.permisos.has(cod);
     return '<label class="rl-acc' + (bloq ? ' bloq' : '') + '"' + (bloq ? ' title="No incluido en tu plan"' : '') + '>' +
       '<input type="checkbox" data-cod="' + cod + '"' + (marcado ? ' checked' : '') + (bloq || soloLectura ? ' disabled' : '') +
       ' onchange="marcar(this)"/>' + (bloq ? '🔒 ' : '') + esc(def.acciones[acc]) + '</label>';
@@ -255,13 +280,16 @@ function sincronizarChecks() {
 async function guardarRol() {
   var a = R.actual;
   var nombre = (document.getElementById('rl-nombre').value || '').trim();
-  if (!a.es_sistema && !nombre) { toast('Ponle un nombre al rol.', 'warning'); return; }
+  if (!nombre) { toast('Ponle un nombre al rol.', 'warning'); return; }
   var body = {
     nombre: nombre,
     descripcion: document.getElementById('rl-desc').value,
     atiende_citas: document.getElementById('rl-atiende').checked,
-    permisos: Array.from(a.permisos),
   };
+  if (!a.es_admin && !a.completo) body.permisos = Array.from(a.permisos);
+  if (!a.id && a.completo) body.acceso_completo = true;
+  var activo = document.getElementById('rl-activo');
+  if (activo) body.activo = activo.checked;
   var base = document.getElementById('rl-base');
   if (base) body.rol_base = base.value;
 

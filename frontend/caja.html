@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Cierre de Caja</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261103-f4c"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -257,7 +257,7 @@
           <button onclick="guardarCierre(false)" class="vbtn vbtn-ghost" style="flex:1" id="btn-borrador">
             💾 Guardar borrador
           </button>
-          <button onclick="guardarCierre(true)" class="vbtn vbtn-primary" style="flex:1" id="btn-cerrar">
+          <button onclick="guardarCierre(true)" class="vbtn vbtn-primary" style="flex:1" id="btn-cerrar" data-permiso="caja.cerrar">
             🔒 Cerrar caja
           </button>
         </div>
