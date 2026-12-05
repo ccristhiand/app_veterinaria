@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Mascotas</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -164,9 +164,9 @@
     <div class="vmodal-body" id="det-body"></div>
     <div class="vmodal-foot" style="flex-wrap:wrap;gap:.5rem">
       <button onclick="closeModal('modal-det')" class="vbtn vbtn-ghost">Cerrar</button>
-      <button id="det-carnet-btn" class="vbtn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none">🪪 Carnet</button>
-      <button id="det-historia-btn" class="vbtn vbtn-ghost">📋 Ver Historia</button>
-      <button id="det-editar-btn" class="vbtn vbtn-primary">✏️ Editar</button>
+      <button id="det-carnet-btn" data-permiso="carnet.ver" class="vbtn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none">🪪 Carnet</button>
+      <button id="det-historia-btn" data-permiso="historia.ver|estetica.ver" class="vbtn vbtn-ghost">📋 Ver Historia</button>
+      <button id="det-editar-btn" data-permiso="mascotas.editar" class="vbtn vbtn-primary">✏️ Editar</button>
     </div>
   </div>
 </div>

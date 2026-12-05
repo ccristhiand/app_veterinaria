@@ -140,7 +140,7 @@ router.put('/plantillas/:id', requirePermiso('consentimientos.plantillas'), asyn
 
 // ── POST /api/v1/consentimientos/generar ─────────────────────────
 // Genera un consentimiento llenado con los datos de la mascota
-router.post('/generar', auditMiddleware('consentimientos:creado', 'consentimientos'), async (req, res, next) => {
+router.post('/generar', requirePermiso('consentimientos.crear'), auditMiddleware('consentimientos:creado', 'consentimientos'), async (req, res, next) => {
   try {
     const { plantilla_id, mascota_id, veterinario_id } = req.body;
     if (!plantilla_id || !mascota_id)

@@ -202,7 +202,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/v1/gastos
-router.post('/', auditMiddleware('gastos:creado', 'gastos'), async (req, res, next) => {
+router.post('/', requirePermiso('gastos.crear'), auditMiddleware('gastos:creado', 'gastos'), async (req, res, next) => {
   try {
     const d      = await validarGasto(req, req.body);
     const sedeId = sedeEscritura(req);
@@ -224,7 +224,7 @@ router.post('/', auditMiddleware('gastos:creado', 'gastos'), async (req, res, ne
 });
 
 // PUT /api/v1/gastos/:id
-router.put('/:id', auditMiddleware('gastos:actualizado', 'gastos'), async (req, res, next) => {
+router.put('/:id', requirePermiso('gastos.editar'), auditMiddleware('gastos:actualizado', 'gastos'), async (req, res, next) => {
   try {
     const g = await obtenerGasto(req, req.params.id);
     if (!g) return res.status(404).json({ success: false, message: 'Gasto no encontrado.' });
@@ -249,7 +249,7 @@ router.put('/:id', auditMiddleware('gastos:actualizado', 'gastos'), async (req, 
 });
 
 // PATCH /api/v1/gastos/:id/anular  { motivo }
-router.patch('/:id/anular', auditMiddleware('gastos:anulado', 'gastos'), async (req, res, next) => {
+router.patch('/:id/anular', requirePermiso('gastos.anular'), auditMiddleware('gastos:anulado', 'gastos'), async (req, res, next) => {
   try {
     const g = await obtenerGasto(req, req.params.id);
     if (!g) return res.status(404).json({ success: false, message: 'Gasto no encontrado.' });

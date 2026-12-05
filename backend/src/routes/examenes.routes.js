@@ -241,7 +241,7 @@ router.get('/', async (req, res, next) => {
 
 // POST /api/v1/examenes
 // body: { historia_id, seguimiento_id?, servicio_id, observaciones?, fecha? }
-router.post('/', auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
+router.post('/', requirePermiso('examenes.crear'), auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
   try {
     const { historia_id, seguimiento_id, servicio_id, observaciones, fecha } = req.body;
 
@@ -290,7 +290,7 @@ router.post('/', auditMiddleware('historia_clinica:actualizado', 'historia_clini
 });
 
 // PUT /api/v1/examenes/:id  — editar observaciones
-router.put('/:id', auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
+router.put('/:id', requirePermiso('examenes.crear'), auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
   try {
     const { observaciones } = req.body;
     const [ex] = await req.db.query('SELECT id FROM historia_examenes WHERE id = ?', [req.params.id]);
@@ -323,7 +323,7 @@ router.delete('/:id', requirePermiso('examenes.eliminar'),
 );
 
 // POST /api/v1/examenes/:id/archivos — multipart, campo 'archivo'
-router.post('/:id/archivos', async (req, res, next) => {
+router.post('/:id/archivos', requirePermiso('examenes.crear'), async (req, res, next) => {
   try {
     const [ex] = await req.db.query('SELECT id FROM historia_examenes WHERE id = ?', [req.params.id]);
     if (!ex) return res.status(404).json({ success: false, message: 'Examen no encontrado.' });

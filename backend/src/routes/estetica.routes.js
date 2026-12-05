@@ -104,7 +104,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/estetica ─────────────────────────────────────────
-router.post('/', auditMiddleware('estetica:creado', 'estetica'), async (req, res, next) => {
+router.post('/', requirePermiso('estetica.crear'), auditMiddleware('estetica:creado', 'estetica'), async (req, res, next) => {
   try {
     const { mascota_id, cita_id, fecha, tipo_bano, incluye_corte, incluye_unas,
             incluye_dental, productos, precio, observaciones } = req.body;
@@ -133,7 +133,7 @@ router.post('/', auditMiddleware('estetica:creado', 'estetica'), async (req, res
 });
 
 // ── PUT /api/v1/estetica/:id ──────────────────────────────────────
-router.put('/:id', auditMiddleware('estetica:actualizado', 'estetica'), async (req, res, next) => {
+router.put('/:id', requirePermiso('estetica.editar'), auditMiddleware('estetica:actualizado', 'estetica'), async (req, res, next) => {
   try {
     const { fecha, tipo_bano, incluye_corte, incluye_unas,
             incluye_dental, productos, precio, observaciones } = req.body;
@@ -179,7 +179,7 @@ router.delete('/:id', requirePermiso('estetica.eliminar'), async (req, res, next
 // ── POST /api/v1/estetica/upload — sube foto via backend a Azure ──
 // El navegador manda la foto como multipart/form-data al backend
 // El backend la sube a Azure y devuelve la URL pública
-router.post('/upload', async (req, res, next) => {
+router.post('/upload', requirePermiso('estetica.crear', 'estetica.editar'), async (req, res, next) => {
   try {
     const { BlobServiceClient } = require('@azure/storage-blob');
     const multer = require('multer');
@@ -276,7 +276,7 @@ router.get('/foto/:fotoId', async (req, res, next) => {
 });
 
 // ── POST /api/v1/estetica/:id/fotos — guardar URL de foto ─────────
-router.post('/:id/fotos', async (req, res, next) => {
+router.post('/:id/fotos', requirePermiso('estetica.crear', 'estetica.editar'), async (req, res, next) => {
   try {
     const { momento, url, nombre_archivo } = req.body;
 

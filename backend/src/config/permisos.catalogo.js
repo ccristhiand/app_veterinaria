@@ -88,10 +88,10 @@ const PLAN_LEGADO = { basic: 'basico', pro: 'profesional', enterprise: 'clinica_
 // (layout.js) recortado por las restricciones del backend (authorize / ACCESO_GROOMER).
 const VET = [
   'dashboard.ver',
-  'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar', 'citas.eliminar',
+  'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar', 'citas.eliminar', 'citas.ver_todas',
   'propietarios.ver', 'propietarios.crear', 'propietarios.editar',
   'mascotas.ver', 'mascotas.crear', 'mascotas.editar',
-  'historia.ver', 'historia.crear', 'historia.editar', 'historia.eliminar', // sin editar_ajenas: solo edita sus atenciones
+  'historia.ver', 'historia.crear', 'historia.editar', 'historia.eliminar', 'historia.editar_ajenas',
   'examenes.*', 'preventivo.*', 'estetica.*',
   'consentimientos.ver', 'consentimientos.crear',
   'carnet.ver',
@@ -137,13 +137,13 @@ const ROLES_SISTEMA = {
   veterinario_recepcionista: {
     nombre: 'Veterinario + Recepción', es_admin: 0, atiende_citas: 1,
     descripcion: 'Atención médica más ventas, caja y gastos.',
-    permisos: [...VET, ...RECEP.filter(p => p !== 'citas.*'), 'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar', 'citas.eliminar'],
+    permisos: [...VET, ...RECEP.filter(p => p !== 'citas.*'), 'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar', 'citas.eliminar', 'citas.ver_todas'],
   },
   groomer: {
     nombre: 'Groomer', es_admin: 0, atiende_citas: 1,
     descripcion: 'Estética: sus citas de baño y corte, clientes y mascotas.',
     permisos: [
-      'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar',
+      'citas.ver', 'citas.crear', 'citas.editar', 'citas.cancelar', 'citas.ver_todas',
       'propietarios.ver', 'propietarios.crear', 'propietarios.editar',
       'mascotas.ver', 'mascotas.crear', 'mascotas.editar',
       'estetica.ver', 'estetica.crear', 'estetica.editar',

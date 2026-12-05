@@ -52,7 +52,7 @@ INSERT IGNORE INTO roles (codigo, nombre, descripcion, es_sistema, es_admin, ati
   ('veterinario_recepcionista', 'Veterinario + Recepción', 'Atención médica más ventas, caja y gastos.', 1, 0, 1),
   ('groomer', 'Groomer', 'Estética: sus citas de baño y corte, clientes y mascotas.', 1, 0, 1);
 
--- Veterinario (39 permisos)
+-- Veterinario (41 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -62,6 +62,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.eliminar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'consentimientos.crear' AS permiso
@@ -76,6 +77,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'examenes.ver' AS permiso
   UNION ALL SELECT 'historia.crear' AS permiso
   UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.editar_ajenas' AS permiso
   UNION ALL SELECT 'historia.eliminar' AS permiso
   UNION ALL SELECT 'historia.ver' AS permiso
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
@@ -144,7 +146,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'recepcionista';
 
--- Veterinario + Recepción (53 permisos)
+-- Veterinario + Recepción (55 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -156,6 +158,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.eliminar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'consentimientos.crear' AS permiso
@@ -177,6 +180,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'gastos.ver' AS permiso
   UNION ALL SELECT 'historia.crear' AS permiso
   UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.editar_ajenas' AS permiso
   UNION ALL SELECT 'historia.eliminar' AS permiso
   UNION ALL SELECT 'historia.ver' AS permiso
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
@@ -202,7 +206,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'veterinario_recepcionista';
 
--- Groomer (16 permisos)
+-- Groomer (17 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -211,6 +215,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.crear' AS permiso
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'estetica.crear' AS permiso
   UNION ALL SELECT 'estetica.editar' AS permiso
   UNION ALL SELECT 'estetica.ver' AS permiso
@@ -222,7 +227,6 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'propietarios.editar' AS permiso
   UNION ALL SELECT 'propietarios.ver' AS permiso
 ) p WHERE r.codigo = 'groomer';
-
 
 -- ── usuarios.rol_id ──────────────────────────────────────────
 SET @db := DATABASE();

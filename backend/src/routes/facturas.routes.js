@@ -155,7 +155,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/facturas — crear ────────────────────────────────
-router.post('/', auditMiddleware('facturacion:emitido', 'facturacion'), async (req, res, next) => {
+router.post('/', requirePermiso('facturacion.crear'), auditMiddleware('facturacion:emitido', 'facturacion'), async (req, res, next) => {
   try {
     const {
       tipo = 'boleta', propietario_id, mascota_id, cita_id, fecha,
@@ -437,7 +437,7 @@ router.post('/', auditMiddleware('facturacion:emitido', 'facturacion'), async (r
 
 // ── PATCH /api/v1/facturas/:id/pagar — registrar un abono ────────
 // Suma pagos a los ya registrados (adelantos). Cuando el saldo llega a 0 pasa a 'pagado'.
-router.patch('/:id/pagar', auditMiddleware('facturacion:pago_registrado', 'facturacion'), async (req, res, next) => {
+router.patch('/:id/pagar', requirePermiso('facturacion.crear'), auditMiddleware('facturacion:pago_registrado', 'facturacion'), async (req, res, next) => {
   try {
     const { pagos = [], metodo_pago } = req.body;
 

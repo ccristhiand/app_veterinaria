@@ -19,6 +19,7 @@
 const { Router } = require('express');
 const multer     = require('multer');
 const { authenticate }    = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const logger              = require('../config/logger');
 
@@ -120,7 +121,7 @@ router.get('/:id/foto', async (req, res, next) => {
 });
 
 // POST /api/v1/mascotas/:id/foto  (multipart, campo 'foto')
-router.post('/:id/foto', async (req, res, next) => {
+router.post('/:id/foto', requirePermiso('mascotas.crear', 'mascotas.editar'), async (req, res, next) => {
   try {
     const [m] = await req.db.query('SELECT id, foto_blob FROM mascotas WHERE id = ?', [req.params.id]);
     if (!m) return res.status(404).json({ success: false, message: 'Mascota no encontrada.' });
@@ -159,7 +160,7 @@ router.post('/:id/foto', async (req, res, next) => {
 });
 
 // DELETE /api/v1/mascotas/:id/foto
-router.delete('/:id/foto', auditMiddleware('mascotas:actualizado', 'mascotas'), async (req, res, next) => {
+router.delete('/:id/foto', requirePermiso('mascotas.editar'), auditMiddleware('mascotas:actualizado', 'mascotas'), async (req, res, next) => {
   try {
     const [m] = await req.db.query('SELECT id, foto_blob FROM mascotas WHERE id = ?', [req.params.id]);
     if (!m) return res.status(404).json({ success: false, message: 'Mascota no encontrada.' });

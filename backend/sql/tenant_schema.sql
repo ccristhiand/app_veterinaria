@@ -1,5 +1,5 @@
 -- ============================================================
--- VETNETCODIP SaaS — TENANT SCHEMA v25
+-- VETNETCODIP SaaS — TENANT SCHEMA v26
 -- v6:  + sedes (multi-sedes) + sede_id en tablas operativas
 -- v7:  + tipo_documento en propietarios + historia_seguimientos + estetica_fotos
 -- v8:  + pruebas_complementarias + eutanasia/internamiento en catalogo
@@ -28,6 +28,7 @@
 -- v23: + compras / compras_detalle (compras de inventario con costo promedio ponderado) + inventario.lote
 -- v24: + roles / rol_permisos (roles configurables) + usuarios.rol_id
 -- v25: + roles.rol_base admite admin (roles propios con acceso completo) + permiso inventario.ingresar
+-- v26: + citas.ver_todas / historia.editar_ajenas en los roles que hoy ven y editan todo
 -- v18: + WhatsApp Meta (API oficial): wa_meta_plantillas, wa_meta_conversaciones, wa_meta_mensajes
 --       + wa_mensajes_log.proveedor / wamid / estados entregado y leido
 --       + wa_campanas.proveedor / meta_plantilla_id
@@ -86,7 +87,7 @@ INSERT IGNORE INTO roles (codigo, nombre, descripcion, es_sistema, es_admin, ati
   ('veterinario_recepcionista', 'Veterinario + Recepción', 'Atención médica más ventas, caja y gastos.', 1, 0, 1),
   ('groomer', 'Groomer', 'Estética: sus citas de baño y corte, clientes y mascotas.', 1, 0, 1);
 
--- Veterinario (39 permisos)
+-- Veterinario (41 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -96,6 +97,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.eliminar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'consentimientos.crear' AS permiso
@@ -110,6 +112,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'examenes.ver' AS permiso
   UNION ALL SELECT 'historia.crear' AS permiso
   UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.editar_ajenas' AS permiso
   UNION ALL SELECT 'historia.eliminar' AS permiso
   UNION ALL SELECT 'historia.ver' AS permiso
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
@@ -178,7 +181,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'recepcionista';
 
--- Veterinario + Recepción (53 permisos)
+-- Veterinario + Recepción (55 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -190,6 +193,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.eliminar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'consentimientos.crear' AS permiso
@@ -211,6 +215,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'gastos.ver' AS permiso
   UNION ALL SELECT 'historia.crear' AS permiso
   UNION ALL SELECT 'historia.editar' AS permiso
+  UNION ALL SELECT 'historia.editar_ajenas' AS permiso
   UNION ALL SELECT 'historia.eliminar' AS permiso
   UNION ALL SELECT 'historia.ver' AS permiso
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
@@ -236,7 +241,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'veterinario_recepcionista';
 
--- Groomer (16 permisos)
+-- Groomer (17 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -245,6 +250,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.crear' AS permiso
   UNION ALL SELECT 'citas.editar' AS permiso
   UNION ALL SELECT 'citas.ver' AS permiso
+  UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'estetica.crear' AS permiso
   UNION ALL SELECT 'estetica.editar' AS permiso
   UNION ALL SELECT 'estetica.ver' AS permiso
@@ -256,7 +262,6 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'propietarios.editar' AS permiso
   UNION ALL SELECT 'propietarios.ver' AS permiso
 ) p WHERE r.codigo = 'groomer';
-
 
 -- ── Usuarios ─────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS usuarios (

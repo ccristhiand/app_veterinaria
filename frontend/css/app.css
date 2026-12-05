@@ -947,3 +947,5 @@ body:has(.vmodal-backdrop:not(.hidden):not([style*="display: none"]):not([style*
 
 /* Elementos ocultos por permiso (aplicarPermisosDOM): ganan a display de .vbtn, etc. */
 [data-permiso][hidden] { display: none !important; }
+/* Botón de una acción que el rol no tiene (shared.js → aplicarAccionesUI) */
+.sin-permiso { display: none !important; }

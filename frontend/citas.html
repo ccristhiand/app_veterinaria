@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Citas</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -465,6 +465,7 @@ function pintarProfesionales(selId, tipo) {
 
 // ── Abrir modal nueva cita ────────────────────────────────────────
 async function abrirModalCita() {
+  if (!permite('citas.crear', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer'])) return;
   openModal('modal-cita');
   document.getElementById('c-fecha').value = fechaHoraAhoraInput();
   await cargarVets();

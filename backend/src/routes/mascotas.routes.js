@@ -2,6 +2,7 @@
 
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
 const { borrarFotoBlob } = require('./mascotas-foto.routes'); // ← NUEVO: limpiar foto en Azure al eliminar
 
@@ -62,7 +63,7 @@ router.get('/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/', auditMiddleware('mascotas:creado', 'mascotas'), async (req, res, next) => {
+router.post('/', requirePermiso('mascotas.crear'), auditMiddleware('mascotas:creado', 'mascotas'), async (req, res, next) => {
   try {
     const { propietario_id, nombre, especie, raza, sexo, fecha_nacimiento,
             peso_kg, color, microchip, alergias, alertas_medicas } = req.body;
@@ -83,7 +84,7 @@ router.post('/', auditMiddleware('mascotas:creado', 'mascotas'), async (req, res
   } catch (err) { next(err); }
 });
 
-router.put('/:id', auditMiddleware('mascotas:actualizado', 'mascotas'), async (req, res, next) => {
+router.put('/:id', requirePermiso('mascotas.editar'), auditMiddleware('mascotas:actualizado', 'mascotas'), async (req, res, next) => {
   try {
     const { nombre, especie, raza, sexo, fecha_nacimiento,
             peso_kg, color, microchip, alergias, alertas_medicas } = req.body;
@@ -103,7 +104,7 @@ router.put('/:id', auditMiddleware('mascotas:actualizado', 'mascotas'), async (r
 });
 
 // ── DELETE /api/v1/mascotas/:id ───────────────────────────────────
-router.delete('/:id', auditMiddleware('mascotas:eliminado', 'mascotas'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('mascotas.eliminar'), auditMiddleware('mascotas:eliminado', 'mascotas'), async (req, res, next) => {
   try {
     const [masc] = await req.db.query('SELECT id, nombre, foto_blob FROM mascotas WHERE id = ?', [req.params.id]);
     if (!masc) return res.status(404).json({ success: false, message: 'Mascota no encontrada.' });

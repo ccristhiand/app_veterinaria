@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Propietarios</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -293,9 +293,9 @@
     <div class="vmodal-body" id="det-body"></div>
     <div class="vmodal-foot" style="flex-wrap:wrap;gap:.5rem">
       <button onclick="closeModal('modal-det')" class="vbtn vbtn-ghost">Cerrar</button>
-      <button id="det-nueva-mascota-btn" class="vbtn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none">＋🐾 Nueva Mascota</button>
-      <button id="det-editar-btn" class="vbtn vbtn-primary">✏️ Editar</button>
-      <button id="det-excel-btn" class="vbtn vbtn-ghost"
+      <button id="det-nueva-mascota-btn" data-permiso="mascotas.crear" class="vbtn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none">＋🐾 Nueva Mascota</button>
+      <button id="det-editar-btn" data-permiso="propietarios.editar" class="vbtn vbtn-primary">✏️ Editar</button>
+      <button id="det-excel-btn" data-permiso="propietarios.exportar" class="vbtn vbtn-ghost"
         style="display:inline-flex;align-items:center;gap:.35rem">
         📊 Excel
       </button>
@@ -366,12 +366,17 @@ function abrirMenuAcciones(ev, id) {
 
   var f = _filas[id] || { nombre: '', total_mascotas: 0 };
   menu.dataset.id = id;
+  var TODOS_ROLES = ['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'];
+  var puedeEditar   = permite('propietarios.editar', TODOS_ROLES);
+  var puedeMascota  = permite('mascotas.crear', TODOS_ROLES);
+  var puedeEliminar = permite('propietarios.eliminar', ['admin']);
   menu.innerHTML =
     '<button type="button" role="menuitem" data-acc="ver"><span>👁️</span> Ver detalle</button>' +
-    '<button type="button" role="menuitem" data-acc="editar"><span>✏️</span> Editar</button>' +
-    '<button type="button" role="menuitem" data-acc="mascota" class="acc-violeta"><span>🐾</span> Agregar mascota</button>' +
-    '<div class="acc-sep"></div>' +
-    '<button type="button" role="menuitem" data-acc="eliminar" class="acc-rojo"><span>🗑️</span> Eliminar</button>';
+    (puedeEditar  ? '<button type="button" role="menuitem" data-acc="editar"><span>✏️</span> Editar</button>' : '') +
+    (puedeMascota ? '<button type="button" role="menuitem" data-acc="mascota" class="acc-violeta"><span>🐾</span> Agregar mascota</button>' : '') +
+    (puedeEliminar
+      ? '<div class="acc-sep"></div><button type="button" role="menuitem" data-acc="eliminar" class="acc-rojo"><span>🗑️</span> Eliminar</button>'
+      : '');
 
   menu.querySelectorAll('button').forEach(function(b) {
     b.onclick = function() {

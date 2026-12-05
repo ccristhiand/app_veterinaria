@@ -360,7 +360,7 @@ router.get('/:id', async (req, res, next) => {
 // ══════════════════════════════════════════════════════════════════
 // POST /api/v1/proformas — crear
 // ══════════════════════════════════════════════════════════════════
-router.post('/', auditMiddleware('proformas:creado', 'proformas'), async (req, res, next) => {
+router.post('/', requirePermiso('proformas.crear'), auditMiddleware('proformas:creado', 'proformas'), async (req, res, next) => {
   try {
     const error = await validarBody(req.db, req.body);
     if (error) return res.status(422).json({ success: false, message: error });
@@ -416,7 +416,7 @@ router.post('/', auditMiddleware('proformas:creado', 'proformas'), async (req, r
 // PUT /api/v1/proformas/:id — editar (borrador, enviada o vencida)
 // Si estaba vencida, se renueva la validez y vuelve a borrador.
 // ══════════════════════════════════════════════════════════════════
-router.put('/:id', auditMiddleware('proformas:actualizado', 'proformas'), async (req, res, next) => {
+router.put('/:id', requirePermiso('proformas.crear'), auditMiddleware('proformas:actualizado', 'proformas'), async (req, res, next) => {
   try {
     const [actual] = await req.db.query('SELECT id, estado, sede_id FROM proformas WHERE id = ?', [req.params.id]);
     if (!actual) return res.status(404).json({ success: false, message: 'Proforma no encontrada.' });
@@ -477,7 +477,7 @@ router.put('/:id', auditMiddleware('proformas:actualizado', 'proformas'), async 
 // ══════════════════════════════════════════════════════════════════
 // PATCH /api/v1/proformas/:id/estado — { estado, motivo_rechazo }
 // ══════════════════════════════════════════════════════════════════
-router.patch('/:id/estado', auditMiddleware('proformas:estado', 'proformas'), async (req, res, next) => {
+router.patch('/:id/estado', requirePermiso('proformas.crear'), auditMiddleware('proformas:estado', 'proformas'), async (req, res, next) => {
   try {
     const { estado, motivo_rechazo } = req.body;
     const [pf] = await req.db.query(
@@ -526,7 +526,7 @@ router.patch('/:id/estado', auditMiddleware('proformas:estado', 'proformas'), as
 // POST /api/v1/proformas/:id/duplicar — copia como borrador nuevo
 // (útil para renovar una vencida o rehacer una rechazada)
 // ══════════════════════════════════════════════════════════════════
-router.post('/:id/duplicar', auditMiddleware('proformas:duplicado', 'proformas'), async (req, res, next) => {
+router.post('/:id/duplicar', requirePermiso('proformas.crear'), auditMiddleware('proformas:duplicado', 'proformas'), async (req, res, next) => {
   try {
     const orig = await obtenerProforma(req.db, req.params.id);
     if (!orig) return res.status(404).json({ success: false, message: 'Proforma no encontrada.' });
@@ -576,7 +576,7 @@ router.post('/:id/duplicar', auditMiddleware('proformas:duplicado', 'proformas')
 // DELETE /api/v1/proformas/:id — solo borradores
 // (admin cualquiera, otros roles solo las que crearon)
 // ══════════════════════════════════════════════════════════════════
-router.delete('/:id', auditMiddleware('proformas:eliminado', 'proformas'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('proformas.crear'), auditMiddleware('proformas:eliminado', 'proformas'), async (req, res, next) => {
   try {
     const [pf] = await req.db.query(
       'SELECT id, numero, estado, creado_por_id, sede_id FROM proformas WHERE id = ?', [req.params.id]

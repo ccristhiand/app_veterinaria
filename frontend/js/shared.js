@@ -854,6 +854,91 @@ function planIncluye(codigo) {
   });
 }
 
+// ── Botones de acción según permiso ───────────────────────────────
+// Por pantalla: función del onclick (o "función:primer argumento") → permiso(s) "a|b".
+// Cubre también lo que se pinta después (listas, modales): un observador revisa cada nodo nuevo.
+// La API exige lo mismo; esto solo evita mostrar botones que el rol no puede usar.
+const ACCIONES_UI = {
+  propietarios: {
+    abrirModalNuevo: 'propietarios.crear', descargarExcelMasivo: 'propietarios.exportar',
+    guardarMascotaRapida: 'mascotas.crear', agregarFilaMascota: 'mascotas.crear',
+  },
+  mascotas: {
+    abrirModalNuevo: 'mascotas.crear', abrirModalEditar: 'mascotas.editar', abrirModalEliminarMasc: 'mascotas.eliminar',
+    abrirModalCarnet: 'carnet.ver', regenerarToken: 'carnet.gestionar',
+  },
+  historia: {
+    'openModal:modal-consulta': 'historia.crear', abrirEditarConsulta: 'historia.editar', verAEditar: 'historia.editar',
+    eliminarConsulta: 'historia.eliminar', eliminarConsultaDirecto: 'historia.eliminar',
+    abrirModalSeguimiento: 'historia.crear|historia.editar', editarSeguimiento: 'historia.editar', eliminarSeguimiento: 'historia.eliminar',
+    abrirModalVacuna: 'preventivo.crear', abrirEditarVacuna: 'preventivo.editar', eliminarVacuna: 'preventivo.eliminar',
+    abrirModalDesparasitacion: 'preventivo.crear', eliminarDesparasitacion: 'preventivo.eliminar',
+    abrirModalEstetica: 'estetica.crear', abrirEditarEstetica: 'estetica.editar', eliminarEstetica: 'estetica.eliminar',
+    abrirSubidaFotos: 'estetica.crear|estetica.editar',
+    abrirModalExamenes: 'examenes.crear', generarProformaDesdeConsulta: 'proformas.crear',
+  },
+  citas: {
+    abrirModalCita: 'citas.crear', abrirEditarCita: 'citas.editar', abrirEstado: 'citas.cancelar', pedirEliminarCita: 'citas.eliminar',
+  },
+  calendario: { abrirNuevaCita: 'citas.crear', eliminarCitaCal: 'citas.eliminar', cambiarEstadoCita: 'citas.cancelar' },
+  facturacion: {
+    abrirNuevaFactura: 'facturacion.crear', abrirPagar: 'facturacion.crear', abrirNuevaProforma: 'proformas.crear',
+    abrirAnular: 'facturacion.anular|facturacion.anular_fe', confirmarAnulacion: 'facturacion.anular|facturacion.anular_fe',
+    emitirSUNAT: 'facturacion.emitir_fe', emitirMasivo: 'facturacion.emitir_fe', confirmarEmisionSUNAT: 'facturacion.emitir_fe',
+    'mostrarTab:proformas': 'proformas.ver',
+  },
+  gastos: {
+    abrirNuevoGasto: 'gastos.crear', abrirEditarGasto: 'gastos.editar', abrirAnular: 'gastos.anular', abrirTipos: 'gastos.categorias',
+  },
+  consentimientos: {
+    generarDocumento: 'consentimientos.crear', marcarFirmado: 'consentimientos.firmar',
+    abrirNuevaPlantilla: 'consentimientos.plantillas', editarPlantilla: 'consentimientos.plantillas',
+    guardarPlantilla: 'consentimientos.plantillas', generarPromptIA: 'consentimientos.plantillas',
+  },
+  usuarios: { abrirModalNuevo: 'usuarios.crear', abrirModalEditar: 'usuarios.editar', toggleUsuario: 'usuarios.toggle' },
+  asistencia: {
+    marcarAsistencia: 'asistencia.marcar', abrirModalTurno: 'asistencia.turnos', abrirModalLote: 'asistencia.turnos',
+    editarTurno: 'asistencia.turnos', eliminarTurno: 'asistencia.turnos', 'mostrarTab:reporte': 'asistencia.reporte',
+  },
+  configuracion: { guardar: 'configuracion.editar' },
+  reportes: { descargarExcel: 'reportes.exportar', descargarPDF: 'reportes.exportar' },
+  'punto-venta': { pvCrearCliente: 'propietarios.crear' },
+  caja: { 'guardarCierre:true': 'caja.cerrar', 'guardarCierre:false': 'caja.crear_borrador' },
+  servicios: { abrirNuevo: 'servicios.crear', abrirEditar: 'servicios.editar', toggleServicio: 'servicios.editar' },
+};
+
+function _paginaUI() {
+  return (location.pathname.split('/').pop() || '').replace(/\.html$/, '') || 'dashboard';
+}
+function _permisoDeOnclick(mapa, txt) {
+  const m = /^\s*(?:event\.stopPropagation\(\)\s*;\s*)?([A-Za-z_$][\w$]*)\s*\(\s*([^,)]*)/.exec(txt || '');
+  if (!m) return null;
+  const arg = m[2].trim().replace(/^[\\'"]+|[\\'"]+$/g, '');
+  return mapa[m[1] + ':' + arg] || mapa[m[1]] || null;
+}
+function _revisarAccion(el, mapa) {
+  const perm = _permisoDeOnclick(mapa, el.getAttribute('onclick'));
+  if (perm) el.classList.toggle('sin-permiso', !puedeAlguno(perm));
+}
+/** Oculta (o vuelve a mostrar) los botones de acción de la pantalla según los permisos. */
+function aplicarAccionesUI(root) {
+  if (!permisosActuales()) return;              // sin permisos (API anterior): no se toca nada
+  const mapa = ACCIONES_UI[_paginaUI()];
+  if (!mapa) return;
+  root = root || document;
+  if (root.nodeType === 1 && root.hasAttribute('onclick')) _revisarAccion(root, mapa);
+  if (root.querySelectorAll) root.querySelectorAll('[onclick]').forEach(el => _revisarAccion(el, mapa));
+}
+(function vigilarAccionesUI() {
+  if (typeof MutationObserver === 'undefined') return;
+  new MutationObserver(muts => {
+    if (!permisosActuales() || !ACCIONES_UI[_paginaUI()]) return;
+    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) aplicarAccionesUI(n);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('permisos:cargados', () => aplicarAccionesUI(document));
+  document.addEventListener('DOMContentLoaded', () => aplicarAccionesUI(document));
+})();
+
 /**
  * Oculta los elementos con data-permiso="modulo.accion|otro.permiso" que el usuario no puede usar.
  * Llamarla después de pintar contenido dinámico; initPage la llama al cargar los permisos.

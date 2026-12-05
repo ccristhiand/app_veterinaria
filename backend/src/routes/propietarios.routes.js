@@ -2,6 +2,7 @@
 
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
+const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { puede } = require('../services/permisos.service');
 
@@ -143,7 +144,7 @@ router.get('/', async (req, res, next) => {
 // ── GET /api/v1/propietarios/exportar ─────────────────────────────
 // Todos los propietarios con sus mascotas, una fila por mascota (sin paginar),
 // para el Excel con filtros. Los propietarios sin mascotas salen con una fila vacía.
-router.get('/exportar', async (req, res, next) => {
+router.get('/exportar', requirePermiso('propietarios.exportar'), async (req, res, next) => {
   try {
     const sql = (where) =>
       `SELECT p.id AS propietario_id, p.tipo_documento, p.dni, p.ruc, p.nombre, p.apellido,
@@ -215,7 +216,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // ── POST /api/v1/propietarios ─────────────────────────────────────
-router.post('/', auditMiddleware('propietarios:creado', 'propietarios'), async (req, res, next) => {
+router.post('/', requirePermiso('propietarios.crear'), auditMiddleware('propietarios:creado', 'propietarios'), async (req, res, next) => {
   try {
     const { nombre, apellido, tipo_documento = 'DNI', dni, telefono, email,
             direccion, ruc, razon_social, direccion_fiscal } = req.body;
@@ -278,7 +279,7 @@ router.post('/', auditMiddleware('propietarios:creado', 'propietarios'), async (
 });
 
 // ── PUT /api/v1/propietarios/:id ──────────────────────────────────
-router.put('/:id', auditMiddleware('propietarios:actualizado', 'propietarios'), async (req, res, next) => {
+router.put('/:id', requirePermiso('propietarios.editar'), auditMiddleware('propietarios:actualizado', 'propietarios'), async (req, res, next) => {
   try {
     const { nombre, apellido, tipo_documento = 'DNI', dni, telefono, email,
             direccion, ruc, razon_social, direccion_fiscal } = req.body;
@@ -336,7 +337,7 @@ router.put('/:id', auditMiddleware('propietarios:actualizado', 'propietarios'), 
 });
 
 // ── DELETE /api/v1/propietarios/:id ──────────────────────────────
-router.delete('/:id', auditMiddleware('propietarios:eliminado', 'propietarios'), async (req, res, next) => {
+router.delete('/:id', requirePermiso('propietarios.eliminar'), auditMiddleware('propietarios:eliminado', 'propietarios'), async (req, res, next) => {
   try {
     const [prop] = await req.db.query('SELECT id, nombre, apellido FROM propietarios WHERE id = ?', [req.params.id]);
     if (!prop) return res.status(404).json({ success: false, message: 'Propietario no encontrado.' });

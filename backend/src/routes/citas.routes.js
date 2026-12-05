@@ -5,7 +5,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirTenant } = require('../sockets/emitir');
-const { esGroomerSistema } = require('../services/permisos.service');
+const { esGroomerSistema, puede } = require('../services/permisos.service');
 
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
 
@@ -41,6 +41,8 @@ router.get('/', async (req, res, next) => {
     if (mascota_id)     { sql += ' AND c.mascota_id = ?';      params.push(mascota_id); }
     if (tipo_cita)      { sql += ' AND c.tipo_cita = ?';       params.push(tipo_cita); }
     if (esGroomerSistema(req)) sql += " AND c.tipo_cita = 'estetica'";
+    // Sin "Ver citas de todos los profesionales": solo las que atiende él
+    if (!puede(req, 'citas.ver_todas')) { sql += ' AND c.veterinario_id = ?'; params.push(req.user.id); }
     if (search) {
       sql += ` AND (m.nombre LIKE ? OR p.nombre LIKE ? OR p.apellido LIKE ?
                OR p.dni LIKE ? OR p.telefono LIKE ? OR c.motivo LIKE ?)`;
@@ -100,7 +102,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/v1/citas
-router.post('/', auditMiddleware('citas:creado', 'citas'), async (req, res, next) => {
+router.post('/', requirePermiso('citas.crear'), auditMiddleware('citas:creado', 'citas'), async (req, res, next) => {
   try {
     const { mascota_id, veterinario_id, fecha_hora, duracion_min, motivo, notas,
             tipo_cita = 'medica' } = req.body;

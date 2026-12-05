@@ -3,6 +3,7 @@
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
+const { puede } = require('../services/permisos.service');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { qConn, gastosParaCierre, gastosAfectanCaja, totalesPorMetodo } = require('../services/gastos.service');
 const { filtroSede, filtroUnaSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
@@ -142,10 +143,14 @@ router.get('/cierres/:id', async (req, res, next) => {
 });
 
 // POST /api/v1/caja/cierres
-router.post('/cierres', auditMiddleware('caja:creado', 'caja'), async (req, res, next) => {
+router.post('/cierres', requirePermiso('caja.crear_borrador', 'caja.cerrar'), auditMiddleware('caja:creado', 'caja'), async (req, res, next) => {
   try {
     // Los gastos ya no vienen en el body: se toman del módulo Gastos diarios
     const { fecha, turno = 'dia_completo', monto_inicial = 0, conteo_fisico, observaciones, cerrar = false } = req.body;
+    if (cerrar && !puede(req, 'caja.cerrar'))
+      return res.status(403).json({ success: false, code: 'SIN_PERMISO', message: 'Tu rol no puede cerrar caja; guarda el borrador.' });
+    if (!cerrar && !puede(req, 'caja.crear_borrador'))
+      return res.status(403).json({ success: false, code: 'SIN_PERMISO', message: 'Tu rol no puede preparar el cierre de caja.' });
     if (!fecha) return res.status(422).json({ success: false, message: 'fecha requerida.' });
     if (conteo_fisico === undefined || conteo_fisico === null)
       return res.status(422).json({ success: false, message: 'conteo_fisico requerido.' });

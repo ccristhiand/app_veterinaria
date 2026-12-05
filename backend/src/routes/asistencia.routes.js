@@ -245,7 +245,7 @@ router.get('/mi-turno', async (req, res, next) => {
 
 // ── POST /api/v1/asistencia/marcar — marcar asistencia ───────────
 // Irreversible: solo se puede marcar una vez por día
-router.post('/marcar', auditMiddleware('asistencia:marcado', 'asistencia'), async (req, res, next) => {
+router.post('/marcar', requirePermiso('asistencia.marcar'), auditMiddleware('asistencia:marcado', 'asistencia'), async (req, res, next) => {
   try {
     const hoy  = hoyLima();
     const hora = horaLima().substring(0, 8); // HH:MM:SS

@@ -15,7 +15,7 @@
   <script src="js/pwa.js" defer></script>
   <title>VetClinic — Calendario</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="css/app.css?v=20261205-roles"/>
+  <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
@@ -1000,6 +1000,7 @@ async function cargarVets() {
 }
 
 function abrirNuevaCita(fecha, hora) {
+  if (!permite('citas.crear', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer'])) return;
   _ncPropSel = null; _ncMascSel = null;
   document.getElementById('nc-prop-q').value = '';
   document.getElementById('nc-prop-sel').style.display     = 'none';

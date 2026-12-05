@@ -3,6 +3,7 @@
 const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
+const { puede } = require('../services/permisos.service');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { obtenerBlobsExamenes, borrarBlobsExamenes } = require('./examenes.routes'); // ← NUEVO: limpiar archivos de exámenes en Azure
 
@@ -185,7 +186,7 @@ router.get('/:id', async (req, res, next) => {
 });
 
 // POST /api/v1/historia
-router.post('/', auditMiddleware('historia_clinica:creado', 'historia_clinica'), async (req, res, next) => {
+router.post('/', requirePermiso('historia.crear'), auditMiddleware('historia_clinica:creado', 'historia_clinica'), async (req, res, next) => {
   try {
     const { mascota_id, cita_id, fecha, motivo, anamnesis, exploracion,
             diagnostico, tratamiento, pruebas_complementarias,
@@ -225,8 +226,13 @@ router.post('/', auditMiddleware('historia_clinica:creado', 'historia_clinica'),
 });
 
 // PUT /api/v1/historia/:id
-router.put('/:id', auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
+router.put('/:id', requirePermiso('historia.editar'), auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
   try {
+    // Atenciones de otro profesional: solo con historia.editar_ajenas
+    const [hc] = await req.db.query('SELECT veterinario_id FROM historia_clinica WHERE id = ?', [req.params.id]);
+    if (!hc) return res.status(404).json({ success: false, message: 'Consulta no encontrada.' });
+    if (hc.veterinario_id && hc.veterinario_id !== req.user.id && !puede(req, 'historia.editar_ajenas'))
+      return res.status(403).json({ success: false, code: 'SIN_PERMISO', message: 'Solo puedes editar tus propias atenciones.' });
     const { motivo, anamnesis, exploracion, diagnostico, tratamiento,
             pruebas_complementarias, observaciones, peso_kg, temperatura_c, recetas } = req.body;
 
@@ -271,7 +277,7 @@ router.get('/:id/seguimientos', async (req, res, next) => {
 });
 
 // POST /api/v1/historia/:id/seguimientos
-router.post('/:id/seguimientos', auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
+router.post('/:id/seguimientos', requirePermiso('historia.crear', 'historia.editar'), auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
   try {
     const { evolucion, tratamiento, pruebas_complementarias, observaciones, peso_kg, temperatura_c, fecha } = req.body;
     if (!evolucion?.trim())
@@ -295,7 +301,7 @@ router.post('/:id/seguimientos', auditMiddleware('historia_clinica:actualizado',
 });
 
 // PUT /api/v1/historia/:id/seguimientos/:segId
-router.put('/:id/seguimientos/:segId', auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
+router.put('/:id/seguimientos/:segId', requirePermiso('historia.editar'), auditMiddleware('historia_clinica:actualizado', 'historia_clinica'), async (req, res, next) => {
   try {
     const { evolucion, tratamiento, pruebas_complementarias, observaciones, peso_kg, temperatura_c, fecha } = req.body;
     if (!evolucion?.trim())
