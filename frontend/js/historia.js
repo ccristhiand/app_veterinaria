@@ -288,10 +288,15 @@ async function cargarHistoria(id) {
       mostrarTab('consultas');
       if (citaId&&motivoCita) { setTimeout(()=>{ document.getElementById('co-motivo').value=motivoCita; openModal('modal-consulta'); },300); }
     } else {
-      const _modalMap = { vacunas:'modal-vacuna', desparasitaciones:'modal-desparasitacion', estetica:'modal-estetica' };
-      const _modal = _modalMap[ssTab];
+      // Se abren con las mismas funciones que los botones, para que monten el check
+      // "📅 Agendar cita de la próxima dosis" (abrir el modal directo lo dejaba sin él)
+      const _abrir = {
+        vacunas          : () => abrirModalVacuna(),
+        desparasitaciones: () => abrirModalDesparasitacion(),
+        estetica         : () => openModal('modal-estetica'),
+      }[ssTab];
       mostrarTab(ssTab);
-      if (_modal) setTimeout(()=>openModal(_modal), 300);
+      if (_abrir) setTimeout(_abrir, 300);
     }
     const rh = await api('/historia?mascota_id='+id);
     if (!rh) return;
