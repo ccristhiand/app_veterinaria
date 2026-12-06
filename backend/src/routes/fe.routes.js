@@ -11,6 +11,7 @@ const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 const { exigirAcceso } = require('../services/sede.service');
+const lotes = require('../services/lotes.service');
 const { emitirComprobante, anularComprobante } = require('../services/nubefact.service');
 const { generarPayload, generarPayloadNotaCredito, generarPayloadBaja } = require('../services/sunat.service');
 const { masterQuery } = require('../config/masterDB');
@@ -281,14 +282,18 @@ router.post('/anular/:facturaId',
 
       // Restaurar stock de inventario
       const itemsInv = await req.db.query(
-        'SELECT inventario_id, cantidad FROM factura_items WHERE factura_id = ? AND inventario_id IS NOT NULL',
+        'SELECT id, inventario_id, cantidad FROM factura_items WHERE factura_id = ? AND inventario_id IS NOT NULL',
         [factura.id]
       );
+      const conLotes = await lotes.conLotes(req);
       for (const item of itemsInv) {
-        await req.db.query(
-          'UPDATE inventario SET cantidad = cantidad + ?, updated_at = NOW() WHERE id = ?',
-          [item.cantidad, item.inventario_id]
-        );
+        await req.db.withTransaction(async (conn) => {
+          await conn.execute(
+            'UPDATE inventario SET cantidad = cantidad + ?, updated_at = NOW() WHERE id = ?',
+            [item.cantidad, item.inventario_id]
+          );
+          if (conLotes) await lotes.devolverVenta(conn, item.id, item.inventario_id);   // al mismo lote
+        });
       }
 
       // Notificaciones admins

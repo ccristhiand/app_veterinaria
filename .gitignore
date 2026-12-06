@@ -3470,3 +3470,6 @@ app_veterinaria.zip
 pagos-saas/.env
 
 *.zip
+
+# Logs de la API (winston los recrea solos)
+backend/logs/*.log

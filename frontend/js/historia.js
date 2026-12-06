@@ -75,6 +75,9 @@ function toggleVacunaRapida() {
 
   if (checked) {
     document.getElementById('vr-fecha').value = fechaHoyInput();
+    if (!document.getElementById('cp-vr-check'))
+      citaProximaMontar('vr', { contenedor:'vr-cita-wrap', fechaDe:'vr-proxima', tipo:'vacuna', color:'#8b5cf6',
+        texto:'Agendar cita para la próxima dosis' });
 
     // Adjuntar autocompletado solo la primera vez
     if (!_acVacunaRapidaInit) {
@@ -96,6 +99,8 @@ let _acVacunaRapidaInit   = false;
 
 function abrirModalVacuna() {
   document.getElementById('v-fecha').value = fechaHoyInput();
+  citaProximaMontar('v', { contenedor:'v-cita-wrap', fechaDe:'v-proxima', tipo:'vacuna', color:'#8b5cf6',
+    texto:'Agendar cita para la próxima dosis' });
   openModal('modal-vacuna');
 
   // Adjuntar autocompletado solo la primera vez que se abre el modal
@@ -346,6 +351,7 @@ async function cargarVacunas(id) {
               <h4 style="font-weight:700;font-size:.95rem">${esc(v.nombre)}</h4>
               ${vencida?'<span style="background:#fff1f2;color:#be123c;font-size:.62rem;font-weight:700;padding:.2rem .5rem;border-radius:999px;border:1px solid #fecdd3">🔴 VENCIDA</span>':''}
               ${proxima30&&!vencida?'<span style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:.2rem .5rem;border-radius:999px;border:1px solid #fde68a">⚠️ Próxima</span>':''}
+              ${citaProximaBadge(v)}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:.6rem;font-size:.72rem;color:var(--ink-soft)">
               <span>📅 Aplicada: <strong>${fDate(v.fecha_aplicacion)}</strong></span>
@@ -384,13 +390,16 @@ async function guardarVacuna() {
   const fecha=document.getElementById('v-fecha').value;
   if (!nombre) { toast('El nombre de la vacuna es obligatorio.','warning'); return; }
   if (!fecha)  { toast('La fecha de aplicación es obligatoria.','warning'); return; }
-  const body = { mascota_id:mascotaId, cita_id:citaId||null, nombre, fabricante:document.getElementById('v-fabricante').value.trim()||null, lote:document.getElementById('v-lote').value.trim()||null, fecha_aplicacion:fecha, proxima_dosis:document.getElementById('v-proxima').value||null, notas:document.getElementById('v-notas').value.trim()||null };
+  const cpV = citaProximaLeer('v');
+  if (cpV && cpV.error) { toast(cpV.error,'warning'); return; }
+  const body = { mascota_id:mascotaId, cita_id:citaId||null, nombre, fabricante:document.getElementById('v-fabricante').value.trim()||null, lote:document.getElementById('v-lote').value.trim()||null, fecha_aplicacion:fecha, proxima_dosis:document.getElementById('v-proxima').value||null, notas:document.getElementById('v-notas').value.trim()||null, cita_proxima:cpV||undefined };
   try {
     const res=await api('/vacunas',{method:'POST',body});
     if (!res) return;
     const data=await res.json();
     if (!res.ok) { toast(data.message||'Error al guardar.','danger'); return; }
-    toast(citaId?'💉 Vacuna guardada · Cita #'+citaId+' completada':'💉 Vacuna registrada correctamente','success');
+    toast('💉 '+(data.message||'Vacuna registrada.')+(citaId?' · Cita #'+citaId+' completada':''),'success',cpV?5000:undefined);
+    citaProximaReset('v');
     if (citaId) {
       citaId=null; motivoCita=null;
       document.getElementById('banner-cita').style.display='none';
@@ -441,6 +450,7 @@ async function cargarDesparasitaciones(id) {
               <span style="background:${tipoColor[d.tipo]||'var(--green-50)'};color:var(--green-700);font-size:.62rem;font-weight:700;padding:.2rem .5rem;border-radius:999px;border:1px solid var(--green-200)">${tipoLabel[d.tipo]||d.tipo}</span>
               ${vencida ? '<span style="background:#fff1f2;color:#be123c;font-size:.62rem;font-weight:700;padding:.2rem .5rem;border-radius:999px;border:1px solid #fecdd3">🔴 VENCIDA</span>' : ''}
               ${prox30 && !vencida ? '<span style="background:#fffbeb;color:#b45309;font-size:.62rem;font-weight:700;padding:.2rem .5rem;border-radius:999px;border:1px solid #fde68a">⚠️ Próxima</span>' : ''}
+              ${citaProximaBadge(d)}
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:.6rem;font-size:.72rem;color:var(--ink-soft)">
               <span>📅 Aplicada: <strong>${fDate(d.fecha_aplicacion)}</strong></span>
@@ -476,6 +486,8 @@ function abrirModalDesparasitacion() {
   document.getElementById('d-fecha').value   = fechaHoyInput();
   document.getElementById('d-proxima').value = '';
   document.getElementById('d-notas').value   = '';
+  citaProximaMontar('d', { contenedor:'d-cita-wrap', fechaDe:'d-proxima', tipo:'desparasitacion',
+    texto:'Agendar cita para la próxima desparasitación' });
   openModal('modal-desparasitacion');
 }
 
@@ -485,9 +497,12 @@ async function guardarDesparasitacion() {
   const fecha    = document.getElementById('d-fecha').value;
   if (!producto) { toast('El nombre del producto es obligatorio.','warning'); return; }
   if (!fecha)    { toast('La fecha de aplicación es obligatoria.','warning'); return; }
+  const cpD = citaProximaLeer('d');
+  if (cpD && cpD.error) { toast(cpD.error,'warning'); return; }
   const body = {
     mascota_id      : mascotaId,
     cita_id         : citaId || null,
+    cita_proxima    : cpD || undefined,
     tipo            : document.getElementById('d-tipo').value,
     producto,
     dosis           : document.getElementById('d-dosis').value.trim() || null,
@@ -500,7 +515,8 @@ async function guardarDesparasitacion() {
     if (!res) return;
     const data = await res.json();
     if (!res.ok) { toast(data.message || 'Error al guardar.', 'danger'); return; }
-    toast(citaId?'🐛 Desparasitación guardada · Cita #'+citaId+' completada':'🐛 Desparasitación registrada correctamente', 'success');
+    toast('🐛 '+(data.message||'Desparasitación registrada.')+(citaId?' · Cita #'+citaId+' completada':''), 'success', cpD?5000:undefined);
+    citaProximaReset('d');
     if (citaId) {
       citaId=null; motivoCita=null;
       document.getElementById('banner-cita').style.display='none';
@@ -529,6 +545,7 @@ function renderTimeline(consultas) {
               <span>${fDateTime(c.fecha)}</span><span>·</span>
               <span style="color:var(--green-600);font-weight:700">Dr(a). ${esc(c.veterinario_nombre||'')}</span>
               ${c.cita_id?'<span style="background:var(--green-50);color:var(--green-700);font-size:.62rem;font-weight:700;padding:.15rem .55rem;border-radius:999px;border:1px solid var(--green-200)">Cita #'+c.cita_id+'</span>':''}
+              ${citaProximaBadge(c)}
             </div>
             <h4 style="font-family:'Playfair Display',serif;font-size:1rem;font-weight:700">${esc(c.motivo)}</h4>
             ${c.diagnostico?'<p style="font-size:.8rem;color:var(--ink-soft);margin-top:.4rem;line-height:1.5"><strong>Dx:</strong> '+esc(c.diagnostico.substring(0,140))+(c.diagnostico.length>140?'…':'')+'</p>':''}
@@ -692,10 +709,15 @@ async function guardarConsulta() {
     const vrN=document.getElementById('vr-nombre').value.trim();
     const vrF=document.getElementById('vr-fecha').value;
     if (!vrN||!vrF) { toast('Completa nombre y fecha de la vacuna.','warning'); return; }
-    vacunaData={mascota_id:mascotaId,nombre:vrN,fabricante:document.getElementById('vr-fabricante').value.trim()||null,lote:document.getElementById('vr-lote').value.trim()||null,fecha_aplicacion:vrF,proxima_dosis:document.getElementById('vr-proxima').value||null,notas:document.getElementById('vr-notas').value.trim()||null};
+    const cpVR=citaProximaLeer('vr');
+    if (cpVR && cpVR.error) { toast('Vacuna: '+cpVR.error,'warning'); return; }
+    vacunaData={mascota_id:mascotaId,cita_proxima:cpVR||undefined,nombre:vrN,fabricante:document.getElementById('vr-fabricante').value.trim()||null,lote:document.getElementById('vr-lote').value.trim()||null,fecha_aplicacion:vrF,proxima_dosis:document.getElementById('vr-proxima').value||null,notas:document.getElementById('vr-notas').value.trim()||null};
   }
   const fechaAtencion=document.getElementById('co-fecha').value||null;
-  const body={mascota_id:mascotaId,cita_id:citaId||null,fecha:fechaAtencion,motivo,peso_kg:parseFloat(document.getElementById('co-peso').value)||null,temperatura_c:parseFloat(document.getElementById('co-temp').value)||null,anamnesis:document.getElementById('co-anamnesis').value.trim(),exploracion:document.getElementById('co-exploracion').value.trim(),diagnostico:document.getElementById('co-diagnostico').value.trim(),tratamiento:document.getElementById('co-tratamiento').value.trim(),pruebas_complementarias:document.getElementById('co-pruebas').value.trim(),observaciones:document.getElementById('co-obs').value.trim(),recetas};
+  const cpCo=citaProximaLeer('co');
+  if (cpCo && cpCo.error) { toast('Control: '+cpCo.error,'warning'); return; }
+  if (cpCo && fechaAtencion && cpCo.fecha<=fechaAtencion.slice(0,10)) { toast('Control: la fecha debe ser posterior a la de la atención.','warning'); return; }
+  const body={mascota_id:mascotaId,cita_id:citaId||null,cita_proxima:cpCo||undefined,fecha:fechaAtencion,motivo,peso_kg:parseFloat(document.getElementById('co-peso').value)||null,temperatura_c:parseFloat(document.getElementById('co-temp').value)||null,anamnesis:document.getElementById('co-anamnesis').value.trim(),exploracion:document.getElementById('co-exploracion').value.trim(),diagnostico:document.getElementById('co-diagnostico').value.trim(),tratamiento:document.getElementById('co-tratamiento').value.trim(),pruebas_complementarias:document.getElementById('co-pruebas').value.trim(),observaciones:document.getElementById('co-obs').value.trim(),recetas};
   const btn=document.getElementById('btn-guardar-consulta');
   btn.disabled=true; btn.textContent='Guardando…';
   try {
@@ -708,11 +730,14 @@ async function guardarConsulta() {
       btn.textContent='Subiendo exámenes…';
       await examenesGuardarPendientes('co', data.data.id, null);
     }
+    const txtControl = cpCo && data.message ? ' · ' + data.message.replace(/^Atención registrada · /,'').replace(/\.$/,'') : '';
     if (vacunaData) {
       const resV=await api('/vacunas',{method:'POST',body:vacunaData});
-      toast(resV?.ok?'✅ Consulta y vacuna guardadas correctamente':'✅ Consulta guardada · ⚠️ Error al guardar la vacuna',resV?.ok?'success':'warning',5000);
+      const dV=resV ? await resV.json().catch(()=>({})) : {};
+      const txtVac = vacunaData.cita_proxima && resV?.ok && dV.message ? ' · Vacuna:' + dV.message.replace(/^Vacuna registrada/,'').replace(/\.$/,'') : '';
+      toast(resV?.ok?'✅ Consulta y vacuna guardadas'+txtControl+txtVac:'✅ Consulta guardada'+txtControl+' · ⚠️ Vacuna: '+(dV.message||'error al guardar'),resV?.ok?'success':'warning',6000);
     } else {
-      toast(citaId?'✅ Consulta guardada · Cita #'+citaId+' completada':'✅ Consulta registrada correctamente','success',5000);
+      toast('✅ Consulta '+(citaId?'guardada · Cita #'+citaId+' completada':'registrada')+txtControl,'success',5000);
     }
     closeModal('modal-consulta'); limpiarForm();
     if (citaId) {
@@ -883,6 +908,7 @@ function limpiarFormEstetica() {
 
 function limpiarForm() {
   document.getElementById('co-fecha').value = fechaHoraAhoraInput();
+  citaProximaReset('co'); citaProximaReset('vr');
   ['co-motivo','co-peso','co-temp','co-anamnesis','co-exploracion','co-diagnostico','co-tratamiento','co-pruebas','co-obs'].forEach(id=>document.getElementById(id).value='');
   document.getElementById('recetas').innerHTML='';
   document.getElementById('toggle-vacuna-rapida').checked=false;

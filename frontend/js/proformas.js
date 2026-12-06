@@ -986,6 +986,8 @@ async function convertirProforma(id) {
       row.querySelector('[data-f="dpct"]').value = parseFloat(it.descuento_pct) || 0;
       var inv = row.querySelector('[data-f="inv-id"]');
       if (inv) inv.value = it.inventario_id || 0;
+      var svc = row.querySelector('[data-f="svc-id"]');
+      if (svc) svc.value = it.servicio_id || 0;
     });
     addPagoFila();
     calcularTotales();

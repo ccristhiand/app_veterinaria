@@ -381,7 +381,7 @@ function renderTabla() {
       <td><span class="cat-pill" style="background:${hexBg(g.categoria_color, .1)};color:${esc(g.categoria_color || '#475569')};border-color:${hexBg(g.categoria_color, .3)}">
         ${esc(g.categoria_icono || '')} ${esc(g.categoria_nombre)}</span></td>
       <td style="min-width:200px;max-width:320px" title="Registrado por ${esc(g.registrado_por)}">
-        <p style="font-weight:600">${esc(g.descripcion)}</p>
+        <p style="font-weight:600">${esc(g.descripcion)}${g.compra_id ? ' <span title="Pago de una compra de inventario (Inventario → Compras)" style="display:inline-block;font-size:.6rem;font-weight:800;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:.05rem .45rem;vertical-align:middle">🧾 Pago de compra</span>' : ''}</p>
         ${(g.proveedor || g.comprobante) ? `<p style="font-size:.68rem;color:var(--ink-faint)">${esc(g.proveedor || '')}${g.proveedor && g.comprobante ? ' · ' : ''}${g.comprobante ? 'N° ' + esc(g.comprobante) : ''}</p>` : ''}
         ${g.sede_nombre && !getSedeActiva() ? `<p style="font-size:.66rem;color:var(--ink-faint)">🏥 ${esc(g.sede_nombre)}</p>` : ''}
       </td>
@@ -414,6 +414,8 @@ function abrirNuevoGasto(fecha) {
   document.getElementById('g-id').value    = '';
   document.getElementById('g-desc').value  = '';
   document.getElementById('g-monto').value = '';
+  document.getElementById('g-monto').readOnly = false;
+  document.getElementById('g-monto').title = '';
   document.getElementById('g-prov').value  = '';
   document.getElementById('g-comp').value  = '';
   document.getElementById('g-fecha').value = typeof fecha === 'string' ? fecha : fechaHoyInput();
@@ -431,6 +433,9 @@ function abrirEditarGasto(id) {
   document.getElementById('g-id').value    = g.id;
   document.getElementById('g-desc').value  = g.descripcion;
   document.getElementById('g-monto').value = parseFloat(g.monto).toFixed(2);
+  // Pago de una compra: el monto no se cambia aquí (se anula y se vuelve a pagar desde Compras)
+  document.getElementById('g-monto').readOnly = !!g.compra_id;
+  document.getElementById('g-monto').title = g.compra_id ? 'Es un pago de compra: para cambiar el monto, anúlalo y regístralo de nuevo desde Inventario → Compras.' : '';
   document.getElementById('g-prov').value  = g.proveedor || '';
   document.getElementById('g-comp').value  = g.comprobante || '';
   document.getElementById('g-fecha').value = g.fecha;
@@ -486,7 +491,8 @@ function abrirAnular(id) {
         <p style="font-size:.7rem;color:var(--ink-faint);margin-top:.15rem">${esc(g.categoria_nombre)} · ${fDia(g.fecha)} · ${METODOS[g.metodo_pago]?.label || ''}</p>
       </div>
       <p style="font-weight:800;color:#be123c;white-space:nowrap">${_sim} ${m2(g.monto)}</p>
-    </div>`;
+    </div>` +
+    (g.compra_id ? `<p style="font-size:.74rem;color:#1d4ed8;background:#eff6ff;border:1px solid #bfdbfe;border-radius:.6rem;padding:.45rem .6rem;margin-top:.6rem">🧾 Es un pago de una compra de inventario: al anularlo, la compra vuelve a tener ${_sim} ${m2(g.monto)} pendiente de pago.</p>` : '');
   openModal('modal-anular');
   setTimeout(() => document.getElementById('an-motivo').focus(), 50);
 }

@@ -7,41 +7,60 @@ const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { emitirSala } = require('../sockets/emitir');
 
 const { filtroSede, sedeEscritura, sedeDestino, exigirAcceso } = require('../services/sede.service');
+const lotes = require('../services/lotes.service');
+const { ocultarTerminados } = require('../services/terminados.service');
 
 const router = Router();
 router.use(authenticate);
 
+/** WHERE de la lista según los filtros de la pantalla (lo usan la lista y el Excel). */
+function filtrosLista(req) {
+  const { categoria, bajo, search, vencimiento } = req.query;
+  let where  = 'WHERE 1=1';
+  const params = [];
+
+  const fs = filtroSede(req, 'i.sede_id');
+  where += ` ${fs.sql}`; params.push(...fs.params);
+  if (categoria)    { where += ' AND i.categoria = ?';             params.push(categoria); }
+  if (bajo === '1') { where += ' AND i.cantidad < i.stock_minimo'; }
+  if (search)       { where += ' AND i.nombre LIKE ?';             params.push(`%${search}%`); }
+
+  // Filtro por vencimiento
+  if (vencimiento === 'vencidos') {
+    where += ' AND i.fecha_vencimiento IS NOT NULL AND i.fecha_vencimiento < CURDATE()';
+  } else if (vencimiento === 'proximo') {
+    where += ' AND i.fecha_vencimiento IS NOT NULL AND i.fecha_vencimiento >= CURDATE() AND i.fecha_vencimiento <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)';
+  } else if (vencimiento === 'sin') {
+    where += ' AND i.fecha_vencimiento IS NULL';
+  }
+  return { where, params };
+}
+
 // ── GET /api/v1/inventario ────────────────────────────────────────
 router.get('/', async (req, res, next) => {
   try {
-    const { categoria, bajo, search, vencimiento, page = 1, limit = 50 } = req.query;
+    const { page = 1, limit = 50 } = req.query;
     const limitN  = Math.min(parseInt(limit) || 50, 500);
     const offsetN = (Math.max(parseInt(page) || 1, 1) - 1) * limitN;
-
-    let where  = 'WHERE 1=1';
-    const params = [];
-
-    const fs = filtroSede(req, 'i.sede_id');
-    where += ` ${fs.sql}`; params.push(...fs.params);
-    if (categoria)    { where += ' AND i.categoria = ?';             params.push(categoria); }
-    if (bajo === '1') { where += ' AND i.cantidad < i.stock_minimo'; }
-    if (search)       { where += ' AND i.nombre LIKE ?';             params.push(`%${search}%`); }
-
-    // Filtro por vencimiento
-    if (vencimiento === 'vencidos') {
-      where += ' AND i.fecha_vencimiento IS NOT NULL AND i.fecha_vencimiento < CURDATE()';
-    } else if (vencimiento === 'proximo') {
-      where += ' AND i.fecha_vencimiento IS NOT NULL AND i.fecha_vencimiento >= CURDATE() AND i.fecha_vencimiento <= DATE_ADD(CURDATE(), INTERVAL 30 DAY)';
-    } else if (vencimiento === 'sin') {
-      where += ' AND i.fecha_vencimiento IS NULL';
-    }
+    let { where, params } = filtrosLista(req);
+    // v33: con el check de la clínica, la búsqueda para vender (?venta=1) no trae los "Terminados" (stock 0)
+    const ocultar = await ocultarTerminados(req);
+    if (ocultar && req.query.venta === '1') where += ' AND i.cantidad > 0';
 
     const [{ total }] = await req.db.query(
       `SELECT COUNT(*) AS total FROM inventario i ${where}`, params
     );
 
+    // v31: lote que se venderá (FEFO) y stock vencido; ?orden=vencimiento → lo que vence antes primero
+    const conLotes = await lotes.conLotes(req);
+    const colsLotes = conLotes ? lotes.COLS_VENTA('i') : '';
+    const orden = req.query.orden === 'vencimiento'
+      ? (conLotes
+          ? 'i.cantidad > 0 DESC, venc_venta IS NULL ASC, venc_venta ASC, i.nombre ASC'
+          : 'i.cantidad > 0 DESC, (i.fecha_vencimiento IS NULL OR i.fecha_vencimiento < CURDATE()) ASC, i.fecha_vencimiento ASC, i.nombre ASC')
+      : 'i.nombre ASC';
     const rows = await req.db.query(
-      `SELECT i.*, s.nombre AS sede_nombre,
+      `SELECT i.*, s.nombre AS sede_nombre${colsLotes},
               -- Ganancia por unidad
               CASE WHEN i.precio_unitario > 0 AND i.precio_compra > 0
                    THEN ROUND(i.precio_unitario - i.precio_compra, 2)
@@ -53,7 +72,7 @@ router.get('/', async (req, res, next) => {
        FROM inventario i
        LEFT JOIN sedes s ON s.id = i.sede_id
        ${where}
-       ORDER BY i.nombre ASC
+       ORDER BY ${orden}
        LIMIT ${limitN} OFFSET ${offsetN}`,
       params
     );
@@ -61,8 +80,30 @@ router.get('/', async (req, res, next) => {
     return res.json({
       success: true,
       data   : rows,
-      meta   : { total, page: parseInt(page)||1, limit: limitN, pages: Math.ceil(total/limitN) },
+      meta   : { total, page: parseInt(page)||1, limit: limitN, pages: Math.ceil(total/limitN), ocultar_terminados: ocultar },
     });
+  } catch (err) { next(err); }
+});
+
+// ── GET /api/v1/inventario/exportar ───────────────────────────────
+// Todo el inventario (sin paginar) con los mismos filtros de la lista, para el Excel.
+router.get('/exportar', requirePermiso('inventario.exportar'), async (req, res, next) => {
+  try {
+    const { where, params } = filtrosLista(req);
+    const rows = await req.db.query(
+      `SELECT i.id, i.codigo_barras, i.nombre, i.categoria, i.descripcion, i.cantidad, i.unidad,
+              i.stock_minimo, i.precio_compra, i.precio_unitario, i.proveedor, i.lote,
+              DATE_FORMAT(i.fecha_vencimiento, '%Y-%m-%d') AS fecha_vencimiento,
+              DATEDIFF(i.fecha_vencimiento, CURDATE()) AS dias_vencimiento,
+              DATE_FORMAT(i.updated_at, '%Y-%m-%d') AS actualizado,
+              s.nombre AS sede_nombre
+       FROM inventario i
+       LEFT JOIN sedes s ON s.id = i.sede_id
+       ${where}
+       ORDER BY s.nombre, i.nombre ASC`,
+      params
+    );
+    return res.json({ success: true, data: rows });
   } catch (err) { next(err); }
 });
 
@@ -129,6 +170,19 @@ router.get('/:id', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
+// ── GET /api/v1/inventario/:id/lotes — desglose por lote (v31) ────
+router.get('/:id/lotes', async (req, res, next) => {
+  try {
+    const [item] = await req.db.query('SELECT id, nombre, unidad, sede_id FROM inventario WHERE id = ?', [req.params.id]);
+    if (!item) return res.status(404).json({ success: false, message: 'Ítem no encontrado.' });
+    exigirAcceso(req, item.sede_id);
+    if (!(await lotes.conLotes(req)))
+      return res.json({ success: true, data: null, message: 'La clínica aún no tiene lotes (migración v31).' });
+    const d = await lotes.listar(req.db, item.id);
+    return res.json({ success: true, data: { ...d, nombre: item.nombre, unidad: item.unidad } });
+  } catch (err) { next(err); }
+});
+
 // ── POST /api/v1/inventario/bulk ──────────────────────────────────
 router.post('/bulk', requirePermiso('inventario.importar'), async (req, res, next) => {
   try {
@@ -160,15 +214,18 @@ router.post('/bulk', requirePermiso('inventario.importar'), async (req, res, nex
     if (!validos.length) return res.status(422).json({ success: false, message: 'Ningún item válido.', errores });
 
     const LOTE = 500; let insertados = 0;
+    const conLotes = await lotes.conLotes(req);
     for (let i=0; i<validos.length; i+=LOTE) {
       const lote = validos.slice(i, i+LOTE);
-      await req.db.query(
+      const ins = await req.db.query(
         `INSERT INTO inventario
            (nombre, categoria, cantidad, unidad, stock_minimo,
             precio_unitario, precio_compra, proveedor, fecha_vencimiento, sede_id)
          VALUES ${lote.map(()=>'(?,?,?,?,?,?,?,?,?,?)').join(',')}`,
         lote.flat()
       );
+      // Un INSERT de varias filas recibe ids consecutivos desde insertId
+      if (conLotes && ins?.insertId) await lotes.sembrar(req.db, lote.map((_, k) => ins.insertId + k));
       insertados += lote.length;
     }
 
@@ -238,6 +295,7 @@ router.post('/', requirePermiso('inventario.crear'), auditMiddleware('inventario
 
     await guardarCamposPV(req.db, result.insertId, codigo_barras, favorito);
     await guardarLote(req.db, result.insertId, lote);
+    if (await lotes.conLotes(req)) await lotes.sembrar(req.db, [result.insertId]);   // v31: su primer lote
 
     if (parseFloat(cantidad) < parseFloat(stock_minimo)) {
       const io = req.app.get('io');
@@ -282,6 +340,17 @@ router.put('/:id', requirePermiso('inventario.editar'), auditMiddleware('inventa
     await guardarCamposPV(req.db, req.params.id, codigo_barras, favorito);
     await guardarLote(req.db, req.params.id, lote);
 
+    // v31: el lote/vencimiento del formulario corrige el lote único; con varios lotes no se toca
+    let variosLotes = false;
+    if (await lotes.conLotes(req)) {
+      await req.db.withTransaction(async (conn) => {
+        const [[act]] = await conn.execute(
+          "SELECT lote, DATE_FORMAT(fecha_vencimiento, '%Y-%m-%d') AS fv FROM inventario WHERE id = ?", [req.params.id]);
+        variosLotes = !(await lotes.editarLoteUnico(conn, req.params.id, { lote: act?.lote, fecha_vencimiento: act?.fv }));
+        await lotes.cuadrar(conn, req.params.id);
+      });
+    }
+
     const cantF = parseFloat(cantidad)||0;
     const minF  = parseFloat(stock_minimo)||5;
     if (cantF < minF) {
@@ -289,7 +358,9 @@ router.put('/:id', requirePermiso('inventario.editar'), auditMiddleware('inventa
       if (io) emitirSala(req, 'sala:admin', 'notif:stock_minimo', { nombre, cantidad: cantF, stock_minimo: minF, unidad });
     }
 
-    return res.json({ success: true, message: 'Ítem actualizado.' });
+    return res.json({ success: true, message: variosLotes
+      ? 'Ítem actualizado. Tiene varios lotes: el lote y vencimiento se cambian en "Lotes".'
+      : 'Ítem actualizado.', data: { varios_lotes: variosLotes } });
   } catch (err) { next(err); }
 });
 
@@ -311,6 +382,8 @@ router.patch('/:id', requirePermiso('inventario.ajustar_stock'), auditMiddleware
     exigirAcceso(req, item.sede_id);
 
     await req.db.query('UPDATE inventario SET cantidad=?, updated_at=NOW() WHERE id=?', [cantF, req.params.id]);
+    // v31: si baja, sale de los lotes que vencen antes; si sube, queda "sin lote"
+    if (await lotes.conLotes(req)) await req.db.withTransaction(conn => lotes.cuadrar(conn, req.params.id));
 
     if (cantF < parseFloat(item.stock_minimo)) {
       const io = req.app.get('io');
@@ -341,6 +414,9 @@ router.post('/:id/ingreso', requirePermiso('inventario.ingresar', 'inventario.aj
     if (isNaN(cantF) || cantF <= 0)
       return res.status(422).json({ success: false, message: 'Ingresa una cantidad mayor a 0.' });
     const motivo = String(req.body?.motivo || '').trim().slice(0, 200);
+    const fvTxt = String(req.body?.fecha_vencimiento || '').trim();
+    if (fvTxt && !lotes.normFecha(fvTxt))
+      return res.status(422).json({ success: false, message: 'Fecha de vencimiento inválida.' });
 
     const [item] = await req.db.query(
       'SELECT nombre, cantidad, unidad, sede_id FROM inventario WHERE id=?', [req.params.id]
@@ -348,7 +424,17 @@ router.post('/:id/ingreso', requirePermiso('inventario.ingresar', 'inventario.aj
     if (!item) return res.status(404).json({ success: false, message: 'Ítem no encontrado.' });
     exigirAcceso(req, item.sede_id);
 
-    await req.db.query('UPDATE inventario SET cantidad = cantidad + ?, updated_at=NOW() WHERE id=?', [cantF, req.params.id]);
+    const conLotes = await lotes.conLotes(req);
+    await req.db.withTransaction(async (conn) => {
+      await conn.execute('UPDATE inventario SET cantidad = cantidad + ?, updated_at=NOW() WHERE id=?', [cantF, req.params.id]);
+      if (conLotes) {
+        await lotes.agregarLote(conn, req.params.id, { lote: req.body?.lote, fecha_vencimiento: fvTxt, cantidad: cantF });
+        await lotes.refrescar(conn, req.params.id);
+      } else if (fvTxt || req.body?.lote) {
+        // Sin v31: como antes de los lotes, el dato pasa a ser el del producto
+        await conn.execute('UPDATE inventario SET fecha_vencimiento = COALESCE(?, fecha_vencimiento) WHERE id = ?', [lotes.normFecha(fvTxt), req.params.id]);
+      }
+    });
     const [nuevo] = await req.db.query('SELECT cantidad, stock_minimo FROM inventario WHERE id=?', [req.params.id]);
 
     return res.json({

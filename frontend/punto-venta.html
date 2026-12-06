@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
+  <script src="js/lotes.js?v=20261205"></script>
   <script src="js/layout.js"></script>
   <style>
     .pv-grid { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:1.2rem; align-items:start; }
@@ -39,6 +40,7 @@
     .pv-chip .m { font-size:.7rem; color:var(--ink-faint); display:flex; justify-content:space-between; gap:.4rem; }
     .pv-chip .p { font-weight:800; color:var(--green-700); }
     .pv-chip.sin-stock { opacity:.55; }
+    .pv-chip .v { display:flex; flex-wrap:wrap; gap:.2rem; }
 
     .pv-cart { position:sticky; top:0; display:flex; flex-direction:column; max-height:calc(100vh - 11rem); overflow-y:auto; }
     .pv-cart > * { flex-shrink:0; }
@@ -419,6 +421,12 @@ async function pvBuscar(q, agregarAlTerminar) {
     var d = res ? await res.json() : {};
     if (!res || !res.ok) { toast(d.message || 'Error al buscar.', 'danger'); return; }
     var data = d.data || {};
+    if (data.terminado) {   // código escaneado de un producto "Terminado" (stock 0, oculto en la venta)
+      toast('"' + data.terminado + '" está terminado (sin stock).', 'warning');
+      if (agregarAlTerminar) qInput.value = '';
+      pvMostrarResultados([]);
+      return;
+    }
     if (agregarAlTerminar) {
       var item = data.exacto || (data.resultados || [])[Math.min(PV.selIdx, (data.resultados || []).length - 1)];
       if (!item) { toast('Sin resultados para "' + q + '".', 'warning'); return; }
@@ -439,6 +447,8 @@ function pvChip(it, idx, sel) {
     : '🛎️ servicio';
   return '<button class="pv-chip' + (sel ? ' sel' : '') + (sinStock ? ' sin-stock' : '') + '" data-idx="' + idx + '">' +
     '<span class="n">' + esc(it.nombre) + '</span>' +
+    (it.tipo === 'producto' && typeof htmlVence === 'function' && (it.vence || it.vencido)
+      ? '<span class="v">' + htmlVence(it, true) + '</span>' : '') +
     '<span class="m"><span>' + meta + '</span><span class="p">' + S(it.precio) + '</span></span></button>';
 }
 
@@ -490,7 +500,7 @@ function pvAgregar(it) {
   }
   if (ex) ex.cant = r2(ex.cant + 1);
   else PV.carrito.push({ key: key, tipo: it.tipo, id: it.id, nombre: it.nombre, precio: r2(it.precio),
-                         cant: 1, stock: it.stock, unidad: it.unidad });
+                         cant: 1, stock: it.stock, unidad: it.unidad, vence: it.vence, lote: it.lote });
   pvRender();
   // En escritorio el carrito tiene su propio scroll: mostrar el último agregado.
   // En celular/tablet el carrito está debajo y esto arrastraba la página lejos del buscador.
@@ -550,7 +560,7 @@ function pvRender() {
       return '<div class="pv-row">' +
         '<div class="n">' + esc(c.nombre) +
           '<div style="font-size:.66rem;color:var(--ink-faint);font-weight:500">' +
-            (c.tipo === 'producto' ? '📦 stock ' + c.stock : '🛎️ servicio') + '</div></div>' +
+            (c.tipo === 'producto' ? '📦 stock ' + c.stock + (c.vence ? ' · ⏳ ' + fechaCorta(c.vence) + (c.lote ? ' · L. ' + esc(c.lote) : '') : '') : '🛎️ servicio') + '</div></div>' +
         '<div style="text-align:right;font-weight:800;font-size:.88rem">' + S(c.cant * c.precio) + '</div>' +
         '<div class="pv-qty">' +
           '<button onclick="pvCambiarCant(' + i + ',-1)">−</button>' +
@@ -834,7 +844,8 @@ async function pvCobrar() {
     fecha         : PV.cfg.hoy,
     items         : PV.carrito.map(function (c) {
       return { descripcion: c.nombre, cantidad: c.cant, precio_unit: c.precio, descuento_pct: 0,
-               inventario_id: c.tipo === 'producto' ? c.id : undefined };
+               inventario_id: c.tipo === 'producto' ? c.id : undefined,
+               servicio_id  : c.tipo === 'servicio' ? c.id : undefined };
     }),
     igv_incluido        : true,
     descuento_global_pct: t.descPct,

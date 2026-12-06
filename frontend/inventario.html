@@ -19,6 +19,11 @@
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <!-- SheetJS para template Excel y carga masiva -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- xlsx-js-style: Excel con formato para "Descargar Excel" -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="js/export-inventario.js?v=20261205"></script>
+  <script src="js/lotes.js?v=20261205"></script>
+  <script src="js/traslados.js?v=20261205"></script>
   <script src="js/shared.js"></script>
   <script src="js/layout.js"></script>
 </head>
@@ -28,9 +33,12 @@
   <div class="page-head" style="flex-wrap:wrap;gap:.75rem">
     <div><h2>📦 Inventario</h2><p>Medicamentos, vacunas e insumos con alertas en tiempo real</p></div>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+      <button onclick="descargarExcelInventario()" id="btn-excel-inv" class="vbtn vbtn-ghost" data-permiso="inventario.exportar"
+        style="border-color:#bbf7d0;color:#166534;background:#f0fdf4">📊 Descargar Excel</button>
       <button onclick="descargarTemplate()" class="vbtn vbtn-ghost" data-permiso="inventario.importar">📥 Template Excel</button>
       <button onclick="document.getElementById('input-excel').click()" class="vbtn vbtn-ghost" data-permiso="inventario.importar">📤 Carga masiva</button>
       <input type="file" id="input-excel" accept=".xlsx,.xls" style="display:none" onchange="procesarExcel(this)"/>
+      <button onclick="abrirTraslados()" id="btn-traslados" class="vbtn vbtn-ghost" style="display:none">🚚 Traslados</button>
       <button onclick="abrirHistorialCompras()" class="vbtn vbtn-ghost">📚 Compras</button>
       <button onclick="abrirCompra()" class="vbtn vbtn-ghost" id="btn-registrar-compra" data-permiso="compras.crear"
         style="border-color:#bfdbfe;color:#1d4ed8;background:#eff6ff">🧾 Registrar compra</button>
@@ -232,6 +240,17 @@
 </div>
 
 <!-- ══ Modal Actualizar Stock ════════════════════════════════════ -->
+<!-- Lotes de un producto (v31) -->
+<div id="modal-lotes" class="hidden vmodal-backdrop">
+  <div class="vmodal" style="max-width:560px">
+    <div class="vmodal-head">
+      <h3 id="lotes-titulo">🏷️ Lotes</h3>
+      <button onclick="closeModal('modal-lotes')" class="vmodal-close">✕</button>
+    </div>
+    <div class="vmodal-body" id="lotes-body" style="display:flex;flex-direction:column;gap:.9rem"></div>
+  </div>
+</div>
+
 <div id="modal-stock" class="hidden vmodal-backdrop">
   <div class="vmodal" style="max-width:420px">
     <div class="vmodal-head">
@@ -289,6 +308,16 @@
         <p style="font-size:.72rem;color:var(--ink-faint);margin-top:.3rem" id="stock-preview">
           El stock quedará en: —
         </p>
+      </div>
+
+      <div id="stock-lote-box" style="display:none">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
+          <div><label class="vlabel">Lote <span style="font-weight:400;color:var(--ink-faint)">(opcional)</span></label>
+            <input id="stock-lote" class="vinput" maxlength="50" placeholder="Ej. L2405A"/></div>
+          <div><label class="vlabel">Vencimiento <span style="font-weight:400;color:var(--ink-faint)">(opcional)</span></label>
+            <input id="stock-venc" type="date" class="vinput"/></div>
+        </div>
+        <p style="font-size:.7rem;color:var(--ink-faint);margin-top:.3rem">Lo que ingresa queda en su propio lote; en la venta sale primero lo que vence antes.</p>
       </div>
 
       <div id="stock-motivo-box">
@@ -464,8 +493,52 @@
         </p>
       </div>
 
-      <!-- Totales -->
-      <div style="display:flex;justify-content:flex-end">
+      <!-- Pago y totales -->
+      <div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;align-items:flex-start">
+        <div id="c-pago-box" class="c-pago">
+          <p class="c-pago-tit">💰 Pago al proveedor</p>
+          <div class="c-pago-grid">
+            <div>
+              <label class="vlabel">Condición *</label>
+              <select id="c-condicion" class="vinput" onchange="actualizarPagoCompra()">
+                <option value="contado">Contado (se paga ahora)</option>
+                <option value="credito">Crédito (se paga después)</option>
+              </select>
+            </div>
+            <div id="c-limite-wrap">
+              <label class="vlabel">Fecha límite de pago</label>
+              <input id="c-limite" type="date" class="vinput"/>
+            </div>
+            <label id="c-adelanto-wrap" class="c-pago-check">
+              <input type="checkbox" id="c-adelanto" onchange="actualizarPagoCompra()"/> Registrar un adelanto ahora
+            </label>
+          </div>
+          <div id="c-pago-campos" class="c-pago-grid" style="margin-top:.7rem">
+            <div>
+              <label class="vlabel" id="c-pmonto-lbl">Monto</label>
+              <input id="c-pmonto" type="number" step="0.01" min="0" class="vinput" placeholder="0.00"/>
+            </div>
+            <div>
+              <label class="vlabel">Fecha de pago</label>
+              <input id="c-pfecha" type="date" class="vinput"/>
+            </div>
+            <div>
+              <label class="vlabel">Método</label>
+              <select id="c-pmetodo" class="vinput">
+                <option value="efectivo">💵 Efectivo</option>
+                <option value="transferencia">🏦 Transferencia</option>
+                <option value="yape">📱 Yape</option>
+                <option value="plin">📱 Plin</option>
+                <option value="tarjeta">💳 Tarjeta</option>
+              </select>
+            </div>
+            <div>
+              <label class="vlabel">N° de operación</label>
+              <input id="c-poper" type="text" maxlength="40" class="vinput" placeholder="Opcional"/>
+            </div>
+          </div>
+          <p id="c-pago-nota" class="c-pago-nota"></p>
+        </div>
         <div style="min-width:260px;background:#f8faf8;border:1px solid var(--line);border-radius:.9rem;padding:.8rem 1rem;font-size:.84rem">
           <div style="display:flex;justify-content:space-between"><span>Subtotal (sin IGV)</span><b id="c-subtotal">S/ 0.00</b></div>
           <div style="display:flex;justify-content:space-between;margin-top:.25rem"><span id="c-igv-lbl">IGV</span><b id="c-igv">S/ 0.00</b></div>
@@ -496,8 +569,7 @@
              padding:.4rem .8rem; font:inherit; font-size:.75rem; font-weight:600; cursor:pointer; white-space:nowrap; }
   .hc-chip:hover { border-color:var(--green-200); color:var(--green-700); }
   .hc-chip.on { background:var(--green-50); border-color:var(--green-200); color:var(--green-700); }
-  .hc-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.7rem; margin-bottom:1rem; }
-  @media (max-width:700px) { .hc-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  .hc-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; margin-bottom:1rem; }
   .hc-kpi { border:1px solid var(--line); border-radius:.9rem; padding:.75rem .9rem; background:#fff; }
   .hc-kpi p:first-child { font-size:.62rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--ink-faint); }
   .hc-kpi p:last-child { font-size:1.15rem; font-weight:800; margin-top:.15rem; white-space:nowrap; }
@@ -534,6 +606,25 @@
   .hc-totales { margin-left:auto; min-width:260px; border:1px solid var(--line); border-radius:.9rem;
                 padding:.75rem 1rem; font-size:.84rem; background:#fff; }
   .hc-totales div { display:flex; justify-content:space-between; gap:1rem; padding:.15rem 0; }
+  /* ── Pagos de compras ── */
+  .c-pago { flex:1; min-width:300px; border:1px solid #bfdbfe; background:#f8fbff; border-radius:.9rem; padding:.8rem 1rem; }
+  .c-pago-tit { font-weight:700; font-size:.8rem; color:#1d4ed8; text-transform:uppercase; letter-spacing:.08em; margin-bottom:.6rem; }
+  .c-pago-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.6rem .75rem; align-items:end; }
+  .c-pago-check { display:flex; align-items:center; gap:.45rem; font-size:.8rem; font-weight:600; color:var(--ink-soft);
+                  cursor:pointer; padding-bottom:.55rem; }
+  .c-pago-nota { font-size:.74rem; color:var(--ink-soft); margin-top:.6rem; line-height:1.45; }
+  .hc-pago { display:inline-flex; align-items:center; padding:.12rem .5rem; border-radius:999px; font-size:.64rem;
+             font-weight:800; white-space:nowrap; border:1px solid; }
+  .hc-pago.pagado   { color:#15803d; background:#f0fdf4; border-color:#bbf7d0; }
+  .hc-pago.parcial  { color:#b45309; background:#fffbeb; border-color:#fde68a; }
+  .hc-pago.pendiente{ color:#1d4ed8; background:#eff6ff; border-color:#bfdbfe; }
+  .hc-pago.vencido  { color:#b91c1c; background:#fef2f2; border-color:#fecaca; }
+  .hc-btn-pagar { border:1px solid #bfdbfe; background:#eff6ff; color:#1d4ed8; border-radius:.5rem; padding:.25rem .55rem;
+                  font:inherit; font-size:.7rem; font-weight:700; cursor:pointer; white-space:nowrap; margin-top:.3rem; }
+  .hc-btn-pagar:hover { background:#dbeafe; }
+  .hc-pagos { border:1px solid var(--line); border-radius:1rem; padding:1rem 1.1rem; margin-top:1rem; background:#fff; }
+  .hc-pagos-res { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:.7rem; margin:.7rem 0 .9rem; }
+  .hc-pago-form { border:1px dashed #93c5fd; background:#f8fbff; border-radius:.9rem; padding:.8rem 1rem; margin-top:.9rem; }
 </style>
 <div id="modal-historial-compras" class="hidden vmodal-backdrop">
   <div class="vmodal" style="max-width:1100px">
@@ -561,6 +652,12 @@
             <span style="color:var(--ink-faint);font-size:.75rem">a</span>
             <input id="hc-hasta" type="date" class="vinput" style="width:auto" title="Hasta"/>
           </div>
+          <select id="hc-pago" class="vinput" style="width:auto;display:none" title="Estado de pago">
+            <option value="">Todas</option>
+            <option value="pendientes">💰 Por pagar</option>
+            <option value="vencidas">⏰ Vencidas</option>
+            <option value="pagadas">✅ Pagadas</option>
+          </select>
           <div class="search-wrap" style="flex:1;min-width:220px">
             <svg fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
@@ -609,6 +706,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Actualizar en tiempo real cuando cambia el stock por facturación
   socket.on('inventario:actualizado', (data) => {
+    if (data && data.traslado) { if (typeof trIniciarBoton === 'function') trIniciarBoton(); if (typeof cargar === 'function') cargar(); return; }
     const idx = itemsActuales.findIndex(i => i.id === data.id);
     if (idx > -1) {
       itemsActuales[idx].cantidad = data.cantidad;
@@ -646,6 +744,7 @@ async function cargar(resetPage) {
     var json = await res.json();
     itemsActuales = json.data || [];
     var meta = json.meta || {};
+    INV_OCULTAR_TERMINADOS = !!meta.ocultar_terminados;
     totalItems = meta.total || itemsActuales.length;
 
     renderStats(meta);
@@ -715,6 +814,7 @@ function filtrar() {
   _searchTimer = setTimeout(function() { cargar(true); }, 400);
 }
 
+var INV_OCULTAR_TERMINADOS = false;   // v33: check de Configuración → stock 0 = "Terminado"
 function renderTabla(items) {
   const q     = ''; // La búsqueda ya viene filtrada del servidor
   const tbody = document.getElementById('tbody-inv');
@@ -741,13 +841,17 @@ function renderTabla(items) {
     const pct     = minimo > 0 ? Math.min(100, Math.round((cant / minimo) * 100)) : 100;
     const barColor= esBajo ? '#e11d48' : pct < 150 ? '#f59e0b' : '#10b981';
     const cc      = catConfig[i.categoria] || catConfig.otro;
+    const terminado = INV_OCULTAR_TERMINADOS && !(cant > 0);
 
-    return `<tr>
+    return `<tr${terminado ? ' style="background:#f8fafc"' : ''}>
       <td>
-        <p style="font-weight:700;font-size:.9rem">${esc(i.nombre)}</p>
+        <p style="font-weight:700;font-size:.9rem;${terminado ? 'color:var(--ink-faint)' : ''}">${esc(i.nombre)}${terminado
+          ? ` <span title="Stock 0: no aparece al vender. Vuelve solo al ingresar stock." style="background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:.62rem;font-weight:700;padding:.1rem .45rem;border-radius:999px;vertical-align:middle;white-space:nowrap">⛔ Terminado</span>` : ''}</p>
         ${i.fecha_vencimiento ? `<p style="font-size:.68rem;color:${new Date(i.fecha_vencimiento)<new Date()?'#e11d48':'var(--ink-faint)'}">
           Vence: ${fDate(i.fecha_vencimiento)}</p>` : ''}
         ${i.lote ? `<p style="font-size:.68rem;color:var(--ink-faint)">Lote: ${esc(i.lote)}</p>` : ''}
+        ${parseInt(i.n_lotes) > 0 ? `<button class="vlink" onclick="verLotes(${i.id})" style="font-size:.68rem;color:#6d28d9;padding:0">
+          🏷️ ${parseInt(i.n_lotes)} lote${parseInt(i.n_lotes) > 1 ? 's' : ''}${parseFloat(i.cant_vencida) > 0 ? ' · ⚠️ ' + parseFloat(i.cant_vencida) + ' vencido' : ''}</button>` : ''}
       </td>
       <td>
         <span class="inv-badge" style="font-size:.72rem;font-weight:700;padding:.2rem .55rem;border-radius:999px;
@@ -806,6 +910,7 @@ function calcularPermisosInventario() {
 }
 calcularPermisosInventario();
 document.addEventListener('permisos:cargados', function () { calcularPermisosInventario(); if (typeof cargar === 'function') cargar(); });
+document.addEventListener('DOMContentLoaded', function () { setTimeout(trIniciarBoton, 300); });
 
 // ── Nuevo ítem ────────────────────────────────────────────────────
 function abrirNuevo() {
@@ -820,6 +925,7 @@ function abrirNuevo() {
   document.getElementById('i-proveedor').value= '';
   document.getElementById('i-venc').value     = '';
   document.getElementById('i-lote').value     = '';
+  bloquearLoteEdicion(false);
   document.getElementById('i-codigo').value   = '';
   document.getElementById('i-favorito').checked = false;
   // La sede que se está viendo; en "Todas", hay que elegirla
@@ -848,6 +954,7 @@ async function abrirEditar(id) {
     document.getElementById('i-favorito').checked = !!item.favorito;
     document.getElementById('i-venc').value      = item.fecha_vencimiento?.split('T')[0] || '';
     document.getElementById('i-lote').value      = item.lote || '';
+    bloquearLoteEdicion(parseInt(item.n_lotes) > 1, item.id);
     document.getElementById('i-sede').value      = item.sede_id || '';
   }
 }
@@ -936,7 +1043,7 @@ async function guardarItem() {
     if (!res) return;
     const data = await res.json();
     if (!res.ok) { toast(data.message||'Error.','danger'); return; }
-    toast(id ? '✅ Ítem actualizado.' : '✅ Ítem creado.', 'success');
+    toast(id ? (data.data?.varios_lotes ? '✅ ' + data.message : '✅ Ítem actualizado.') : '✅ Ítem creado.', 'success');
     closeModal('modal-item');
     cargar();
   } catch { toast('Error de conexión.','danger'); }
@@ -958,6 +1065,8 @@ function abrirStock(id, nombre, cantidad, minimo, unidad) {
   document.getElementById('lbl-restar').style.display     = soloIngreso ? 'none' : '';
   document.getElementById('stock-solo-ingreso').classList.toggle('hidden', !soloIngreso);
   document.getElementById('stock-motivo').value = '';
+  document.getElementById('stock-lote').value = '';
+  document.getElementById('stock-venc').value = '';
   document.querySelector('input[name="stock-tipo"][value="' + (soloIngreso ? 'agregar' : 'establecer') + '"]').checked = true;
   actualizarLabelStock();
   openModal('modal-stock');
@@ -971,6 +1080,7 @@ function actualizarLabelStock() {
     restar     : 'Cantidad a restar',
   };
   document.getElementById('stock-cant-label').textContent = labels[tipo];
+  document.getElementById('stock-lote-box').style.display = tipo === 'agregar' ? '' : 'none';
   calcularPreviewStock();
 }
 
@@ -1008,7 +1118,9 @@ async function actualizarStock() {
     if (valor <= 0) { toast('Ingresa una cantidad mayor a 0.','warning'); return; }
     try {
       const res  = await api(`/inventario/${id}/ingreso`, { method:'POST',
-        body:{ cantidad: valor, motivo: document.getElementById('stock-motivo').value } });
+        body:{ cantidad: valor, motivo: document.getElementById('stock-motivo').value,
+               lote: document.getElementById('stock-lote').value.trim() || null,
+               fecha_vencimiento: document.getElementById('stock-venc').value || null } });
       if (!res) return;
       const data = await res.json();
       if (!res.ok) { toast(data.message||'Error.','danger'); return; }
@@ -1034,6 +1146,51 @@ async function actualizarStock() {
     closeModal('modal-stock');
     cargar();
   } catch { toast('Error de conexión.','danger'); }
+}
+
+// ── Descargar todo el inventario en Excel ─────────────────────────
+// Respeta los filtros de la pantalla (categoría, stock bajo, vencimiento, búsqueda) y la sede activa.
+// El armado del libro está en js/export-inventario.js.
+async function descargarExcelInventario() {
+  var btn = document.getElementById('btn-excel-inv');
+  if (btn) { btn.textContent = '⏳ Generando…'; btn.disabled = true; }
+  try {
+    var selCat  = document.getElementById('f-cat');
+    var selVenc = document.getElementById('f-vencimiento');
+    var cat     = selCat.value;
+    var bajo    = document.getElementById('f-bajo').checked;
+    var search  = document.getElementById('f-search').value.trim();
+    var venc    = selVenc.value;
+
+    var url = '/inventario/exportar?x=1';
+    var filtros = [];
+    if (cat)    { url += '&categoria=' + cat;                         filtros.push(selCat.options[selCat.selectedIndex].text.replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ]+/, '')); }
+    if (bajo)   { url += '&bajo=1';                                   filtros.push('stock bajo'); }
+    if (venc)   { url += '&vencimiento=' + venc;                      filtros.push(selVenc.options[selVenc.selectedIndex].text.replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ]+/, '')); }
+    if (search) { url += '&search=' + encodeURIComponent(search);     filtros.push('"' + search + '"'); }
+
+    var res = await api(url);
+    if (!res || !res.ok) {
+      var err = res ? await res.json().catch(function () { return {}; }) : {};
+      toast(err.message || 'No se pudo obtener el inventario.', 'danger');
+      return;
+    }
+    var json = await res.json();
+    var filas = json.data || [];
+    if (!filas.length) { toast('No hay productos con esos filtros.', 'warning'); return; }
+
+    var XS = window.XLSXStyle || window.XLSX;
+    var clinica = (document.title.split(' — ')[0] || '').replace(/^VetClinic$/, '');
+    var r = construirExcelInventario(XS, filas, { clinica: clinica, filtros: filtros.join(', ') });
+    var hoy = new Date(), d2 = function (n) { return (n < 10 ? '0' : '') + n; };   // fecha local, no UTC
+    XS.writeFile(r.wb, 'Inventario_' + hoy.getFullYear() + '-' + d2(hoy.getMonth() + 1) + '-' + d2(hoy.getDate()) + '.xlsx');
+    toast('📊 Excel descargado: ' + r.productos + ' productos', 'success');
+  } catch (e) {
+    console.error(e);
+    toast('Error al generar el Excel.', 'danger');
+  } finally {
+    if (btn) { btn.textContent = '📊 Descargar Excel'; btn.disabled = false; }
+  }
 }
 
 // ── Template Excel descargable ────────────────────────────────────
@@ -1249,6 +1406,13 @@ async function abrirCompra() {
   document.getElementById('c-tipo').value     = 'factura';
   document.getElementById('c-modo-igv').value = 'sin_igv';
   document.getElementById('c-fecha').value    = hoyISO();
+  document.getElementById('c-condicion').value = 'contado';
+  document.getElementById('c-limite').value    = '';
+  document.getElementById('c-adelanto').checked = false;
+  document.getElementById('c-pmonto').value    = '';
+  document.getElementById('c-pfecha').value    = hoyISO();
+  document.getElementById('c-pmetodo').value   = 'efectivo';
+  document.getElementById('c-poper').value     = '';
   document.getElementById('c-items').innerHTML = '';
   _compraProds = {};
   agregarFilaCompra(true);
@@ -1269,6 +1433,14 @@ async function abrirCompra() {
     } catch {}
   }
   document.getElementById('c-ruc-btn').style.display = _sunatActiva ? '' : 'none';
+  // ¿La clínica ya tiene pagos de compras (migración v28)? Si no, la sección de pago no se muestra.
+  if (_pagosHabilitados === null) {
+    try {
+      var r3 = await api('/inventario/compras?limit=1');
+      if (r3 && r3.ok) _pagosHabilitados = !!(await r3.json()).pagos;
+    } catch {}
+  }
+  document.getElementById('c-pago-box').style.display = _pagosHabilitados ? '' : 'none';
   recalcularCompra();
 }
 
@@ -1513,6 +1685,71 @@ function recalcularCompra() {
   document.getElementById('c-total').textContent    = s2(total);
   document.getElementById('c-igv-lbl').textContent  = modo === 'no_afecto' ? 'IGV (no afecto)' : 'IGV (' + (_igvPct == null ? 18 : _igvPct) + '%)';
   document.getElementById('c-contador').textContent = conProducto ? '(' + conProducto + ')' : '';
+  _compraTotal = Math.round(total * 100) / 100;
+  actualizarPagoCompra();
+}
+
+// ── Pago al registrar la compra ───────────────────────────────────
+// Contado: se paga el total ahora (un gasto "Pago a proveedores").
+// Crédito: queda pendiente con fecha límite; opcionalmente un adelanto.
+var _compraTotal = 0;
+var _pagosHabilitados = null;   // null = aún no se sabe; false = clínica sin migración v28
+var ROLES_PAGAN = ['admin', 'recepcionista', 'veterinario_recepcionista'];
+function puedePagarCompras() { return permite('compras.pagar', ROLES_PAGAN); }
+
+function actualizarPagoCompra() {
+  var cond     = document.getElementById('c-condicion').value;
+  var credito  = cond === 'credito';
+  var paga     = puedePagarCompras();
+  var adelanto = document.getElementById('c-adelanto').checked;
+  var conPago  = paga && (!credito || adelanto);
+  var monto    = document.getElementById('c-pmonto');
+
+  document.getElementById('c-limite-wrap').style.display   = credito ? '' : 'none';
+  document.getElementById('c-adelanto-wrap').style.display = credito && paga ? '' : 'none';
+  document.getElementById('c-pago-campos').style.display   = conPago ? '' : 'none';
+  if (credito && !document.getElementById('c-limite').value) {
+    var d = new Date((document.getElementById('c-fecha').value || hoyISO()) + 'T12:00:00');
+    d.setDate(d.getDate() + 30);
+    document.getElementById('c-limite').value = d.toISOString().slice(0, 10);
+  }
+  // Contado: el monto es el total (no se edita). Adelanto: lo escribe el usuario.
+  monto.readOnly = !credito;
+  document.getElementById('c-pmonto-lbl').textContent = credito ? 'Monto del adelanto' : 'Monto pagado';
+  if (!credito) monto.value = _compraTotal ? _compraTotal.toFixed(2) : '';
+
+  var nota = document.getElementById('c-pago-nota');
+  if (!paga) {
+    nota.innerHTML = '🔒 Tu rol no registra pagos: la compra quedará <b>pendiente de pago</b> y se paga desde 📚 Compras.';
+  } else if (!credito) {
+    nota.innerHTML = 'Se registrará un gasto de <b>' + s2(_compraTotal) + '</b> en <b>Pago a proveedores</b> con la fecha y el método indicados.';
+  } else if (adelanto) {
+    nota.innerHTML = 'El adelanto se registra como gasto; el resto queda <b>pendiente</b> y se paga en partes desde 📚 Compras.';
+  } else {
+    nota.innerHTML = 'Quedará <b>pendiente de pago: ' + s2(_compraTotal) + '</b>. Se paga en partes desde 📚 Compras (💰 Pagar).';
+  }
+}
+
+/** Arma { condicion_pago, fecha_limite_pago, pago } o devuelve un texto de error */
+function datosPagoCompra() {
+  if (!_pagosHabilitados) return {};
+  var credito = document.getElementById('c-condicion').value === 'credito';
+  var out = { condicion_pago: credito ? 'credito' : 'contado',
+              fecha_limite_pago: credito ? (document.getElementById('c-limite').value || null) : null, pago: null };
+  if (out.fecha_limite_pago && out.fecha_limite_pago < document.getElementById('c-fecha').value)
+    return 'La fecha límite de pago no puede ser anterior a la emisión.';
+  if (!puedePagarCompras() || (credito && !document.getElementById('c-adelanto').checked)) return out;
+
+  var monto = credito ? parseFloat(document.getElementById('c-pmonto').value) : _compraTotal;
+  var fecha = document.getElementById('c-pfecha').value;
+  if (!(monto > 0))  return credito ? 'Ingresa el monto del adelanto.' : 'El total de la compra es cero.';
+  if (credito && monto > _compraTotal + 0.005) return 'El adelanto no puede ser mayor al total (' + s2(_compraTotal) + ').';
+  if (!fecha)        return 'Ingresa la fecha del pago.';
+  if (fecha > hoyISO()) return 'La fecha del pago no puede ser futura.';
+  out.pago = { monto: Math.round(monto * 100) / 100, fecha: fecha,
+               metodo_pago: document.getElementById('c-pmetodo').value,
+               operacion: document.getElementById('c-poper').value.trim() || null };
+  return out;
 }
 
 async function guardarCompra() {
@@ -1555,6 +1792,13 @@ async function guardarCompra() {
                       fecha_vencimiento: tr.querySelector('.c-venc').value || null });
   }
   if (!body.items.length) { toast('Agrega al menos un producto.', 'warning'); return; }
+
+  recalcularCompra();
+  var pg = datosPagoCompra();
+  if (typeof pg === 'string') { toast(pg, 'warning'); return; }
+  body.condicion_pago = pg.condicion_pago;
+  body.fecha_limite_pago = pg.fecha_limite_pago;
+  if (pg.pago) body.pago = pg.pago;
 
   var btn = document.getElementById('btn-guardar-compra');
   btn.disabled = true; btn.textContent = 'Guardando…';
@@ -1620,6 +1864,7 @@ function iniciarFiltrosCompras() {
       _hc.rango = ''; marcarChip(); _hc.pagina = 1; cargarListaCompras();
     });
   });
+  document.getElementById('hc-pago').addEventListener('change', function() { _hc.pagina = 1; cargarListaCompras(); });
   document.getElementById('hc-buscar').addEventListener('input', function() {
     clearTimeout(_hc.timer);
     _hc.timer = setTimeout(function() { _hc.pagina = 1; cargarListaCompras(); }, 350);
@@ -1630,6 +1875,7 @@ async function abrirHistorialCompras() {
   iniciarFiltrosCompras();
   aplicarRango('todo');
   document.getElementById('hc-buscar').value = '';
+  document.getElementById('hc-pago').value = '';
   _hc.pagina = 1;
   volverListaCompras();
   openModal('modal-historial-compras');
@@ -1653,6 +1899,8 @@ async function cargarListaCompras() {
   if (desde)  qs.set('desde', desde);
   if (hasta)  qs.set('hasta', hasta);
   if (buscar) qs.set('search', buscar);
+  var fPago = document.getElementById('hc-pago').value;
+  if (fPago) qs.set('pago', fPago);
 
   try {
     var r = await api('/inventario/compras?' + qs.toString());
@@ -1662,6 +1910,8 @@ async function cargarListaCompras() {
       cont.innerHTML = '<div class="vempty"><span class="icon">⚠️</span><p>' + esc((d && d.message) || 'Error al cargar.') + '</p></div>';
       return;
     }
+    _hc.pagos = !!d.pagos; _hc.hoy = d.hoy || hoyISO(); _pagosHabilitados = _hc.pagos;
+    document.getElementById('hc-pago').style.display = _hc.pagos ? '' : 'none';
     pintarResumenCompras(d.resumen || {});
     pintarTablaCompras(d.data || [], d.meta || {});
   } catch {
@@ -1677,7 +1927,21 @@ function pintarResumenCompras(res) {
     kpi('Compras', (res.compras || 0).toLocaleString('en-US')) +
     kpi('Total comprado', sm(res.monto), 'var(--green-700)') +
     kpi('IGV de compras', sm(res.igv), '#1d4ed8') +
-    kpi('Proveedores', (res.proveedores || 0).toLocaleString('en-US'));
+    kpi('Proveedores', (res.proveedores || 0).toLocaleString('en-US')) +
+    (res.deuda ? kpi('Por pagar', sm(res.deuda.por_pagar), res.deuda.por_pagar > 0 ? '#b45309' : 'var(--ink-faint)') +
+                 kpi('Vencido', sm(res.deuda.vencido), res.deuda.vencido > 0 ? '#b91c1c' : 'var(--ink-faint)') : '');
+}
+
+// ── Estado de pago de una compra ──────────────────────────────────
+function saldoCompra(c) { return Math.max(0, Math.round(((parseFloat(c.total) || 0) - (parseFloat(c.monto_pagado) || 0)) * 100) / 100); }
+function compraVencida(c, hoy) {
+  return c.estado_pago !== 'pagado' && c.fecha_limite_pago && c.fecha_limite_pago < (hoy || hoyISO());
+}
+function badgePago(c, hoy) {
+  if (!c.estado_pago) return '';
+  if (compraVencida(c, hoy)) return '<span class="hc-pago vencido">⏰ Vencida</span>';
+  var t = { pagado: '✅ Pagada', parcial: '🟡 Parcial', pendiente: '💰 Pendiente' }[c.estado_pago] || c.estado_pago;
+  return '<span class="hc-pago ' + c.estado_pago + '">' + t + '</span>';
 }
 
 function pintarTablaCompras(rows, meta) {
@@ -1699,6 +1963,7 @@ function pintarTablaCompras(rows, meta) {
     '<div class="hc-tabla-wrap"><table class="hc-tabla"><thead><tr>' +
       '<th class="hc-opc2">Fecha</th><th>Comprobante</th><th>Proveedor</th><th class="num hc-opc2">Ítems</th>' +
       '<th class="num hc-opc">Subtotal</th><th class="num hc-opc">IGV</th><th class="num">Total</th>' +
+      (_hc.pagos ? '<th>Pago</th>' : '') +
       '<th class="hc-opc">Registrado por</th><th class="hc-opc2" style="width:28px"></th>' +
     '</tr></thead><tbody>' +
     rows.map(function(c) {
@@ -1712,6 +1977,7 @@ function pintarTablaCompras(rows, meta) {
         '<td class="num hc-opc" style="color:var(--ink-soft)">' + sm(c.subtotal) + '</td>' +
         '<td class="num hc-opc" style="color:var(--ink-soft)">' + sm(c.igv) + '</td>' +
         '<td class="num" style="font-weight:800">' + sm(c.total) + '</td>' +
+        (_hc.pagos ? celdaPago(c) : '') +
         '<td class="hc-opc"><div style="font-size:.76rem">' + esc(c.registrado_por || '—') + '</div>' +
           (variasSedes && c.sede_nombre ? '<div class="hc-sub">🏥 ' + esc(c.sede_nombre) + '</div>' : '') + '</td>' +
         '<td class="hc-opc2" style="color:var(--ink-faint);font-size:1rem;text-align:center">›</td>' +
@@ -1731,10 +1997,130 @@ function pintarTablaCompras(rows, meta) {
   cont.querySelectorAll('tr.hc-click').forEach(function(tr) {
     tr.onclick = function() { verCompra(parseInt(tr.dataset.id, 10)); };
   });
+  cont.querySelectorAll('.hc-btn-pagar').forEach(function(b) {
+    b.onclick = function(ev) { ev.stopPropagation(); verCompra(parseInt(b.dataset.id, 10), true); };
+  });
+}
+
+function celdaPago(c) {
+  var saldo = saldoCompra(c);
+  return '<td style="white-space:nowrap">' + badgePago(c, _hc.hoy) +
+    (c.estado_pago !== 'pagado'
+      ? '<div class="hc-sub">Saldo <b style="color:var(--ink)">' + sm(saldo) + '</b>' +
+          (c.fecha_limite_pago ? ' · vence ' + esc(fYmd(c.fecha_limite_pago)) : '') + '</div>' +
+        (puedePagarCompras() && saldo > 0 ? '<button type="button" class="hc-btn-pagar" data-id="' + c.id + '">💰 Pagar</button>' : '')
+      : '') +
+    '</td>';
+}
+
+// ── Pagos de una compra (detalle) ─────────────────────────────────
+var METODO_TXT = { efectivo: '💵 Efectivo', transferencia: '🏦 Transferencia', yape: '📱 Yape', plin: '📱 Plin', tarjeta: '💳 Tarjeta' };
+
+function htmlPagosCompra(c) {
+  var saldo = saldoCompra(c), pagos = c.pagos || [];
+  var externo = parseFloat(c.pagado_externo) || 0;
+  var dato = function(lbl, val, color) {
+    return '<div class="hc-kpi"><p>' + lbl + '</p><p style="color:' + (color || 'inherit') + '">' + val + '</p></div>';
+  };
+  return '<div class="hc-pagos">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap">' +
+      '<p style="font-weight:800;font-size:.9rem">💰 Pagos al proveedor ' + badgePago(c, _hc.hoy) + '</p>' +
+      (saldo > 0 && puedePagarCompras()
+        ? '<button type="button" class="vbtn vbtn-primary" id="hc-btn-nuevo-pago" style="padding:.4rem .9rem;font-size:.8rem" ' +
+            'onclick="mostrarFormPago(' + c.id + ')">💰 Registrar pago</button>' : '') +
+    '</div>' +
+    '<div class="hc-pagos-res">' +
+      dato('Condición', c.condicion_pago === 'credito' ? 'Crédito' : 'Contado') +
+      dato('Fecha límite', c.fecha_limite_pago ? esc(fYmd(c.fecha_limite_pago)) : '—', compraVencida(c, _hc.hoy) ? '#b91c1c' : '') +
+      dato('Pagado', sm(c.monto_pagado), 'var(--green-700)') +
+      dato('Saldo', sm(saldo), saldo > 0 ? '#b45309' : 'var(--ink-faint)') +
+    '</div>' +
+    (externo > 0 ? '<p class="hc-sub" style="margin-bottom:.6rem">ℹ️ ' + sm(externo) +
+        ' figura como pagado fuera del sistema (compra registrada antes del control de pagos).</p>' : '') +
+    (pagos.length
+      ? '<div class="hc-tabla-wrap"><table class="hc-tabla"><thead><tr>' +
+          '<th>Fecha</th><th>Método</th><th class="hc-opc">Detalle</th><th class="hc-opc2">Registrado por</th><th class="num">Monto</th>' +
+        '</tr></thead><tbody>' +
+        pagos.map(function(p) {
+          var anul = !!Number(p.anulado);
+          return '<tr' + (anul ? ' style="opacity:.55"' : '') + '>' +
+            '<td style="white-space:nowrap;font-weight:600">' + esc(fYmd(p.fecha)) + '</td>' +
+            '<td style="white-space:nowrap">' + esc(METODO_TXT[p.metodo_pago] || p.metodo_pago) + '</td>' +
+            '<td class="hc-opc" style="font-size:.74rem;color:var(--ink-soft)">' + esc(p.descripcion) +
+              (anul ? '<div style="color:#b91c1c;font-weight:700">Anulado' + (p.anulado_motivo ? ': ' + esc(p.anulado_motivo) : '') + '</div>' : '') + '</td>' +
+            '<td class="hc-opc2" style="font-size:.76rem">' + esc(p.registrado_por || '—') + '</td>' +
+            '<td class="num" style="font-weight:800' + (anul ? ';text-decoration:line-through' : '') + '">' + sm(p.monto) + '</td>' +
+          '</tr>';
+        }).join('') +
+        '</tbody></table></div>'
+      : '<p class="hc-sub" style="font-size:.78rem">Aún no hay pagos registrados en el sistema.</p>') +
+    '<div id="hc-pago-form" class="hc-pago-form" style="display:none" data-saldo="' + saldo + '"></div>' +
+    '<p class="hc-sub" style="margin-top:.7rem">Cada pago se registra en <b>Gastos</b> (tipo "Pago a proveedores") y entra al cierre de caja de su fecha. ' +
+      'Para corregir un pago, anúlalo en Gastos: el saldo vuelve a esta compra.</p>' +
+  '</div>';
+}
+
+function mostrarFormPago(compraId) {
+  var f = document.getElementById('hc-pago-form');
+  if (!f) return;
+  var saldo = parseFloat(f.dataset.saldo) || 0;
+  f.style.display = '';
+  var b = document.getElementById('hc-btn-nuevo-pago');
+  if (b) b.style.display = 'none';
+  f.innerHTML =
+    '<p style="font-weight:700;font-size:.8rem;color:#1d4ed8;margin-bottom:.6rem">Nuevo pago · saldo ' + sm(saldo) + '</p>' +
+    '<div class="c-pago-grid">' +
+      '<div><label class="vlabel">Monto *</label><input id="hp-monto" type="number" step="0.01" min="0" class="vinput" value="' + saldo.toFixed(2) + '"/></div>' +
+      '<div><label class="vlabel">Fecha de pago *</label><input id="hp-fecha" type="date" class="vinput" value="' + hoyISO() + '" max="' + hoyISO() + '"/></div>' +
+      '<div><label class="vlabel">Método *</label><select id="hp-metodo" class="vinput">' +
+        Object.keys(METODO_TXT).map(function(k) { return '<option value="' + k + '">' + METODO_TXT[k] + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div><label class="vlabel">N° de operación</label><input id="hp-oper" type="text" maxlength="40" class="vinput" placeholder="Opcional"/></div>' +
+    '</div>' +
+    '<div style="display:flex;gap:.5rem;justify-content:flex-end;margin-top:.8rem;flex-wrap:wrap">' +
+      '<button type="button" class="vbtn vbtn-ghost" onclick="ocultarFormPago()">Cancelar</button>' +
+      '<button type="button" class="vbtn vbtn-primary" id="hp-guardar" onclick="guardarPagoCompra(' + compraId + ')">💾 Guardar pago</button>' +
+    '</div>';
+  var m = document.getElementById('hp-monto');
+  m.focus(); m.select();
+}
+
+function ocultarFormPago() {
+  var f = document.getElementById('hc-pago-form');
+  if (f) { f.style.display = 'none'; f.innerHTML = ''; }
+  var b = document.getElementById('hc-btn-nuevo-pago');
+  if (b) b.style.display = '';
+}
+
+async function guardarPagoCompra(compraId) {
+  var saldo = parseFloat(document.getElementById('hc-pago-form').dataset.saldo) || 0;
+  var monto = parseFloat(document.getElementById('hp-monto').value);
+  var fecha = document.getElementById('hp-fecha').value;
+  if (!(monto > 0))            { toast('Ingresa el monto del pago.', 'warning'); return; }
+  if (monto > saldo + 0.005)   { toast('El pago no puede ser mayor al saldo (' + sm(saldo) + ').', 'warning'); return; }
+  if (!fecha)                  { toast('Ingresa la fecha del pago.', 'warning'); return; }
+  if (fecha > hoyISO())        { toast('La fecha del pago no puede ser futura.', 'warning'); return; }
+
+  var btn = document.getElementById('hp-guardar');
+  btn.disabled = true; btn.textContent = 'Guardando…';
+  try {
+    var r = await api('/inventario/compras/' + compraId + '/pagos', { method: 'POST', body: {
+      monto: Math.round(monto * 100) / 100, fecha: fecha,
+      metodo_pago: document.getElementById('hp-metodo').value,
+      operacion: document.getElementById('hp-oper').value.trim() || null,
+    } });
+    if (!r) return;
+    var d = await r.json();
+    if (!r.ok) { toast(d.message || 'No se pudo registrar el pago.', 'danger', 6000); return; }
+    toast(d.message || '✅ Pago registrado', 'success', 5000);
+    await verCompra(compraId);
+    cargarListaCompras();
+  } catch { toast('Error de conexión.', 'danger'); }
+  finally { if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = '💾 Guardar pago'; } }
 }
 
 // ── Detalle de una compra ─────────────────────────────────────────
-async function verCompra(id) {
+async function verCompra(id, abrirPago) {
   var det = document.getElementById('hc-detalle');
   document.getElementById('hc-lista').style.display  = 'none';
   document.getElementById('hc-volver').style.display = '';
@@ -1743,7 +2129,9 @@ async function verCompra(id) {
   try {
     var r = await api('/inventario/compras/' + id);
     if (!r || !r.ok) { det.innerHTML = '<div class="vempty"><span class="icon">⚠️</span><p>Error al cargar la compra.</p></div>'; return; }
-    var c = (await r.json()).data;
+    var jr = await r.json();
+    var c = jr.data;
+    _hc.hoy = jr.hoy || _hc.hoy || hoyISO();
     document.getElementById('hc-titulo').textContent    = '🧾 ' + (TIPO_COMP[c.tipo_comprobante] || 'Comprobante') + ' ' + numDoc(c);
     document.getElementById('hc-subtitulo').textContent = c.proveedor_nombre + ' · ' + fYmd(c.fecha_emision);
 
@@ -1796,8 +2184,70 @@ async function verCompra(id) {
           '<div style="border-top:1px solid var(--line);margin-top:.35rem;padding-top:.5rem;font-size:1rem">' +
             '<span style="font-weight:800">Total</span><b style="color:var(--green-700)">' + sm(c.total) + '</b></div>' +
         '</div>' +
-      '</div>';
+      '</div>' +
+      (jr.pagos ? htmlPagosCompra(c) : '');
+    if (jr.pagos && abrirPago && saldoCompra(c) > 0 && puedePagarCompras()) mostrarFormPago(c.id);
   } catch { det.innerHTML = '<div class="vempty"><span class="icon">😿</span><p>Error de conexión.</p></div>'; }
+}
+
+// ══ Lotes (v31) ══════════════════════════════════════════════════
+function bloquearLoteEdicion(bloquear, id) {
+  ['i-venc', 'i-lote'].forEach(function (k) {
+    var el = document.getElementById(k);
+    el.disabled = !!bloquear;
+    el.title = bloquear ? 'Tiene varios lotes: muestra el que vence antes. Revisa el detalle en "Lotes".' : '';
+  });
+  var nota = document.getElementById('i-lote-nota');
+  if (!nota) {
+    document.getElementById('i-lote').closest('div').insertAdjacentHTML('afterend',
+      '<p id="i-lote-nota" class="sm:col-span-2" style="font-size:.72rem;color:#6d28d9;display:none"></p>');
+    nota = document.getElementById('i-lote-nota');
+  }
+  nota.style.display = bloquear ? '' : 'none';
+  nota.innerHTML = bloquear ? '🏷️ Este producto tiene varios lotes; arriba se ve el que vence antes. ' +
+    '<button class="vlink" type="button" style="color:#6d28d9;padding:0" onclick="verLotes(' + id + ')">Ver lotes</button>' : '';
+}
+
+async function verLotes(id) {
+  var body = document.getElementById('lotes-body');
+  body.innerHTML = '<div class="vempty"><div class="vspinner"></div><p>Cargando lotes…</p></div>';
+  openModal('modal-lotes');
+  try {
+    var res = await api('/inventario/' + id + '/lotes');
+    if (!res) return;
+    var j = await res.json();
+    if (!res.ok) { body.innerHTML = '<p style="color:#be123c">' + esc(j.message || 'Error.') + '</p>'; return; }
+    var d = j.data;
+    if (!d) { body.innerHTML = '<p style="font-size:.82rem;color:var(--ink-soft)">' + esc(j.message || 'Sin lotes.') + '</p>'; return; }
+    document.getElementById('lotes-titulo').textContent = '🏷️ Lotes · ' + d.nombre;
+    var u = esc(d.unidad || '');
+    // El que sale primero en la venta: el primer lote no vencido (con o sin fecha)
+    var primero = d.lotes.findIndex(function (l) { return l.dias_vencimiento == null || parseInt(l.dias_vencimiento) >= 0; });
+    var filas = d.lotes.map(function (l, k) {
+      var dias = l.dias_vencimiento == null ? null : parseInt(l.dias_vencimiento), c = colorVence(dias);
+      var estado = dias == null ? 'Sin fecha' : dias < 0 ? 'Vencido hace ' + (-dias) + ' d' : dias === 0 ? 'Vence hoy' : 'Faltan ' + dias + ' d';
+      return '<tr>' +
+        '<td style="font-weight:700">' + (l.lote ? esc(l.lote) : '<span style="color:var(--ink-faint);font-weight:400">sin número</span>') +
+          (k === primero ? ' <span style="font-size:.6rem;color:#15803d;font-weight:700">· sale primero</span>' : '') + '</td>' +
+        '<td>' + (l.fecha_vencimiento ? fechaCorta(l.fecha_vencimiento) : '—') + '</td>' +
+        '<td><span style="background:' + c[0] + ';color:' + c[1] + ';border:1px solid ' + c[2] + ';font-size:.62rem;font-weight:700;padding:.1rem .45rem;border-radius:999px;white-space:nowrap">' + estado + '</span></td>' +
+        '<td style="text-align:right;font-weight:800">' + parseFloat(l.cantidad) + ' ' + u + '</td>' +
+        '</tr>';
+    }).join('');
+    body.innerHTML =
+      '<div style="display:flex;gap:1.2rem;flex-wrap:wrap;font-size:.8rem;background:var(--green-50);border:1px solid var(--green-200);border-radius:.8rem;padding:.7rem .9rem">' +
+        '<span>Stock total: <b>' + d.total + ' ' + u + '</b></span>' +
+        '<span>En lotes: <b>' + d.en_lotes + '</b></span>' +
+        (d.sin_lote > 0 ? '<span>Sin lote: <b>' + d.sin_lote + '</b></span>' : '') +
+      '</div>' +
+      (d.lotes.length
+        ? '<div style="overflow-x:auto"><table class="vtable" style="width:100%;font-size:.82rem"><thead><tr>' +
+            '<th>Lote</th><th>Vence</th><th>Estado</th><th style="text-align:right">Cantidad</th></tr></thead><tbody>' + filas + '</tbody></table></div>'
+        : '<p style="font-size:.82rem;color:var(--ink-soft)">Sin lotes con stock.</p>') +
+      '<p style="font-size:.72rem;color:var(--ink-faint);line-height:1.5">En cada venta sale primero el lote <b>no vencido</b> que vence antes (FEFO). ' +
+        'Lo vencido solo sale si no queda otro; para darlo de baja usa <b>🔄 Stock → Restar</b> (descuenta empezando por lo que vence antes). ' +
+        'Los lotes nuevos entran con las <b>compras</b> o con <b>➕ Agregar</b> indicando lote y vencimiento.</p>';
+  } catch (e) { body.innerHTML = '<div class="vempty"><span class="icon">😿</span><p>Error de conexión.</p></div>'; }
 }
 </script>
 </body>

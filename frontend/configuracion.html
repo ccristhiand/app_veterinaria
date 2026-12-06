@@ -209,6 +209,24 @@
         </label>
       </div>
 
+      <!-- Inventario -->
+      <div class="vcard vcard-pad">
+        <h3 style="font-family:'Playfair Display',serif;font-size:1.05rem;font-weight:700;margin-bottom:1rem">
+          📦 Inventario
+        </h3>
+        <label style="display:flex;align-items:flex-start;gap:.7rem;cursor:pointer">
+          <input id="c-ocultar-terminados" type="checkbox" style="width:18px;height:18px;margin-top:.1rem;accent-color:var(--green-600)"/>
+          <span>
+            <span style="display:block;font-weight:600;font-size:.86rem">Ocultar productos terminados en la venta</span>
+            <span style="display:block;font-size:.74rem;color:var(--ink-soft);margin-top:.2rem;line-height:1.5">
+              Activado: los productos con stock 0 quedan como <b>Terminados</b> y no aparecen al buscar en Facturación,
+              Proformas ni Punto de venta. En Inventario se siguen viendo, con su etiqueta. Cuando vuelven a tener stock
+              (compra, ingreso o traslado) aparecen solos. Aplica a todas las sedes de la clínica.
+            </span>
+          </span>
+        </label>
+      </div>
+
     </div>
 
     <!-- Preview del documento -->
@@ -260,6 +278,7 @@ initPage({ activePage:'configuracion', title:'Configuración', subtitle:'Datos d
     document.getElementById('c-pf-validez').value      = d.proforma_validez_dias || 30;
     document.getElementById('c-pf-condiciones').value  = d.proforma_condiciones  || '';
     document.getElementById('c-gastos-caja').checked   = d.gastos_afectan_caja !== 0;
+    document.getElementById('c-ocultar-terminados').checked = Number(d.ocultar_terminados) === 1;
     // Moneda
     const moneda = d.moneda || 'PEN';
     const selectMoneda = document.getElementById('c-moneda');
@@ -419,6 +438,8 @@ async function guardar() {
     proforma_condiciones : document.getElementById('c-pf-condiciones').value.trim(),
     // Caja
     gastos_afectan_caja  : document.getElementById('c-gastos-caja').checked,
+    // Inventario
+    ocultar_terminados   : document.getElementById('c-ocultar-terminados').checked,
   };
 
   if (!body.nombre) { toast('El nombre es obligatorio.','warning'); return; }

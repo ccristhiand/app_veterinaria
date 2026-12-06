@@ -246,8 +246,11 @@
             <div><label class="vlabel">Próxima dosis</label><input id="vr-proxima" type="date" class="vinput"/></div>
             <div><label class="vlabel">Notas</label><input id="vr-notas" type="text" class="vinput" placeholder="Observaciones…"/></div>
           </div>
+          <div id="vr-cita-wrap"></div>
         </div>
       </div>
+      <!-- Cita de control (js/cita-proxima.js) -->
+      <div id="co-cita-wrap" style="border-top:1px solid var(--line);padding-top:1.1rem"></div>
     </div>
     <div class="vmodal-foot">
       <button onclick="closeModal('modal-consulta')" class="vbtn vbtn-ghost">Cancelar</button>
@@ -272,6 +275,7 @@
         <div><label class="vlabel">Fecha de aplicación *</label><input id="v-fecha" type="date" class="vinput"/></div>
         <div><label class="vlabel">Próxima dosis</label><input id="v-proxima" type="date" class="vinput"/></div>
       </div>
+      <div id="v-cita-wrap"></div>
       <div><label class="vlabel">Notas</label><textarea id="v-notas" rows="2" class="vinput" placeholder="Sitio de aplicación, reacciones, observaciones…"></textarea></div>
     </div>
     <div class="vmodal-foot">
@@ -300,6 +304,7 @@
         <div><label class="vlabel">Fecha de aplicación *</label><input id="d-fecha" type="date" class="vinput"/></div>
       </div>
       <div><label class="vlabel">Próxima desparasitación</label><input id="d-proxima" type="date" class="vinput"/></div>
+      <div id="d-cita-wrap"></div>
       <div><label class="vlabel">Notas</label><textarea id="d-notas" rows="2" class="vinput" placeholder="Observaciones, reacciones, indicaciones…"></textarea></div>
     </div>
     <div class="vmodal-foot">
@@ -635,7 +640,8 @@
 </div>
 
 <script src="js/examenes.js"></script>
-<script src="js/historia.js"></script>
+<script src="js/cita-proxima.js?v=20261205"></script>
+<script src="js/historia.js?v=20261205"></script>
 <script src="js/historia-historico.js"></script>
 
 <!-- Modal Seguimiento -->

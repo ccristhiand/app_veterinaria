@@ -1706,7 +1706,7 @@ function renderRentabilidad(d) {
   var filtro   = d.filtro || 'todos';
 
   var avisos = {
-    todos     : 'Mostrando <strong>todos los ítems</strong>. El costo aplica solo a productos con precio de compra; los servicios se muestran con ganancia al 100%.',
+    todos     : 'Mostrando <strong>todos los ítems</strong>. El costo aplica a productos con precio de compra y a servicios con costo cargado (Servicios → Costo).',
     productos : 'Mostrando solo <strong>productos de inventario</strong> con precio de compra registrado.',
     servicios : 'Mostrando solo <strong>servicios</strong> (consultas, vacunas, baños, etc.).',
   };
@@ -1730,11 +1730,12 @@ function renderRentabilidad(d) {
   html += kpi('S/. '+ingreso.toFixed(2),  'Ingreso total',   '#1d4ed8');
   html += kpi('S/. '+costo.toFixed(2),    'Costo total',     '#be123c');
   html += kpi('S/. '+ganancia.toFixed(2), 'Ganancia neta',   'var(--green-700)');
-  html += kpi(margen.toFixed(1)+'%',      'Margen en productos', colorM);
+  html += kpi(margen.toFixed(1)+'%',      'Margen (ítems con costo)', colorM);
   html += '</div>';
   // El margen solo puede medirse donde hay costo de compra; los servicios no lo tienen
-  html += '<p style="font-size:.75rem;color:var(--ink-faint);margin:-.6rem 0 1.3rem">El margen se calcula sobre productos con precio de compra registrado ('
-       + (parseFloat(k.cobertura_costo_pct)||0) + '% de las ventas). Los servicios no tienen costo cargado, por eso no se incluyen.</p>';
+  html += '<p style="font-size:.75rem;color:var(--ink-faint);margin:-.6rem 0 1.3rem">El margen se calcula sobre las ventas con costo conocido ('
+       + (parseFloat(k.cobertura_costo_pct)||0) + '% de las ventas): productos con precio de compra y servicios con costo. '
+       + 'Lo vendido sin costo no entra al margen; carga el costo en Servicios para incluirlo.</p>';
 
   // ── Ganancia por día ──
   html += '<div class="vcard vcard-pad" style="margin-bottom:1.3rem">';
@@ -1792,15 +1793,24 @@ function renderRentabilidad(d) {
     html += '<h3 style="font-family:\'Playfair Display\',serif;font-weight:700;font-size:.95rem;margin-bottom:1rem">🩺 Servicios más facturados</h3>';
     html += '<table class="rep-table"><thead><tr>';
     html += '<th>Servicio</th><th style="text-align:right">Cant.</th>';
-    html += '<th style="text-align:right">Ingreso total</th><th style="text-align:right">Ganancia</th>';
+    html += '<th style="text-align:right">Ingreso total</th><th style="text-align:right">Costo</th>';
+    html += '<th style="text-align:right">Ganancia</th><th style="text-align:right">Margen</th>';
     html += '</tr></thead><tbody>';
     (d.topServicios||[]).forEach(function(s) {
+      var conCosto = !!s.con_costo;
+      var mar  = parseFloat(s.margen_pct);
+      var colM = !conCosto ? 'var(--ink-faint)' : mar>=50?'#15803d':mar>=20?'#b45309':'#be123c';
+      var parcial = conCosto && parseFloat(s.cobertura_pct) < 100
+        ? '<span style="font-size:.62rem;color:var(--ink-faint);display:block">sobre el '+parseFloat(s.cobertura_pct).toFixed(0)+'% con costo</span>' : '';
       html += '<tr>';
       html += '<td style="font-weight:600">'+esc(s.descripcion)+'</td>';
       html += '<td style="text-align:right">'+parseFloat(s.cantidad_total).toFixed(2)+'</td>';
       html += '<td style="text-align:right">S/. '+parseFloat(s.ingreso_total).toFixed(2)+'</td>';
-      html += '<td style="text-align:right;font-weight:700;color:var(--green-700)">S/. '+parseFloat(s.ingreso_total).toFixed(2);
-      html += '<span style="font-size:.65rem;color:var(--ink-faint);display:block">100% margen</span></td>';
+      html += conCosto
+        ? '<td style="text-align:right;color:#be123c">S/. '+parseFloat(s.costo_total).toFixed(2)+'</td>' +
+          '<td style="text-align:right;font-weight:700;color:var(--green-700)">S/. '+parseFloat(s.ganancia).toFixed(2)+parcial+'</td>' +
+          '<td style="text-align:right;font-weight:700;color:'+colM+'">'+mar.toFixed(1)+'%</td>'
+        : '<td colspan="3" style="text-align:right;font-size:.72rem;color:#b45309">⚠️ Sin costo cargado</td>';
       html += '</tr>';
     });
     html += '</tbody></table></div>';

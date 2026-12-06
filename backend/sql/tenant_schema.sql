@@ -1,5 +1,5 @@
 -- ============================================================
--- VETNETCODIP SaaS — TENANT SCHEMA v26
+-- VETNETCODIP SaaS — TENANT SCHEMA v33
 -- v6:  + sedes (multi-sedes) + sede_id en tablas operativas
 -- v7:  + tipo_documento en propietarios + historia_seguimientos + estetica_fotos
 -- v8:  + pruebas_complementarias + eutanasia/internamiento en catalogo
@@ -29,6 +29,13 @@
 -- v24: + roles / rol_permisos (roles configurables) + usuarios.rol_id
 -- v25: + roles.rol_base admite admin (roles propios con acceso completo) + permiso inventario.ingresar
 -- v26: + citas.ver_todas / historia.editar_ajenas en los roles que hoy ven y editan todo
+-- v27: + permiso inventario.exportar (Excel del inventario)
+-- v28: + pagos de compras (compras.condicion_pago/estado_pago…, gastos.compra_id) + permiso compras.pagar
+-- v29: + servicios_catalogo.costo + factura_items.servicio_id (margen de servicios)
+-- v30: + cita_proxima_id en vacunas, desparasitaciones e historia_clinica (cita de la próxima dosis / control)
+-- v31: + inventario_lotes + factura_item_lotes (lotes por producto, salida FEFO)
+-- v32: + traslados / traslado_items / traslado_item_lotes / inventario_equivalencias + permisos inventario.trasladar / recibir_traslado
+-- v33: + empresa_config.ocultar_terminados (productos con stock 0 ocultos en la venta)
 -- v18: + WhatsApp Meta (API oficial): wa_meta_plantillas, wa_meta_conversaciones, wa_meta_mensajes
 --       + wa_mensajes_log.proveedor / wamid / estados entregado y leido
 --       + wa_campanas.proveedor / meta_plantilla_id
@@ -87,7 +94,7 @@ INSERT IGNORE INTO roles (codigo, nombre, descripcion, es_sistema, es_admin, ati
   ('veterinario_recepcionista', 'Veterinario + Recepción', 'Atención médica más ventas, caja y gastos.', 1, 0, 1),
   ('groomer', 'Groomer', 'Estética: sus citas de baño y corte, clientes y mascotas.', 1, 0, 1);
 
--- Veterinario (41 permisos)
+-- Veterinario (44 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -118,8 +125,11 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.exportar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
   UNION ALL SELECT 'inventario.ingresar' AS permiso
+  UNION ALL SELECT 'inventario.recibir_traslado' AS permiso
+  UNION ALL SELECT 'inventario.trasladar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso
@@ -133,7 +143,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'propietarios.ver' AS permiso
 ) p WHERE r.codigo = 'veterinario';
 
--- Recepcionista (43 permisos)
+-- Recepcionista (47 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -147,6 +157,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.ver' AS permiso
   UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
+  UNION ALL SELECT 'compras.pagar' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'dashboard.ver' AS permiso
   UNION ALL SELECT 'estetica.crear' AS permiso
@@ -164,8 +175,11 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.exportar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
   UNION ALL SELECT 'inventario.ingresar' AS permiso
+  UNION ALL SELECT 'inventario.recibir_traslado' AS permiso
+  UNION ALL SELECT 'inventario.trasladar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso
@@ -181,7 +195,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'whatsapp.enviar' AS permiso
 ) p WHERE r.codigo = 'recepcionista';
 
--- Veterinario + Recepción (55 permisos)
+-- Veterinario + Recepción (59 permisos)
 INSERT IGNORE INTO rol_permisos (rol_id, permiso)
 SELECT r.id, p.permiso FROM roles r JOIN (
   SELECT 'asistencia.marcar' AS permiso
@@ -195,6 +209,7 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'citas.ver' AS permiso
   UNION ALL SELECT 'citas.ver_todas' AS permiso
   UNION ALL SELECT 'compras.crear' AS permiso
+  UNION ALL SELECT 'compras.pagar' AS permiso
   UNION ALL SELECT 'compras.ver' AS permiso
   UNION ALL SELECT 'consentimientos.crear' AS permiso
   UNION ALL SELECT 'consentimientos.ver' AS permiso
@@ -221,8 +236,11 @@ SELECT r.id, p.permiso FROM roles r JOIN (
   UNION ALL SELECT 'inventario.ajustar_stock' AS permiso
   UNION ALL SELECT 'inventario.crear' AS permiso
   UNION ALL SELECT 'inventario.editar' AS permiso
+  UNION ALL SELECT 'inventario.exportar' AS permiso
   UNION ALL SELECT 'inventario.importar' AS permiso
   UNION ALL SELECT 'inventario.ingresar' AS permiso
+  UNION ALL SELECT 'inventario.recibir_traslado' AS permiso
+  UNION ALL SELECT 'inventario.trasladar' AS permiso
   UNION ALL SELECT 'inventario.ver' AS permiso
   UNION ALL SELECT 'mascotas.crear' AS permiso
   UNION ALL SELECT 'mascotas.editar' AS permiso
@@ -358,6 +376,7 @@ CREATE TABLE IF NOT EXISTS historia_clinica (
   mascota_id              INT UNSIGNED NOT NULL,
   veterinario_id          INT UNSIGNED NOT NULL,
   cita_id                 INT UNSIGNED NULL,
+  cita_proxima_id         INT UNSIGNED NULL DEFAULT NULL COMMENT 'Cita de control agendada (v30)',
   fecha                   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   motivo                  VARCHAR(255) NOT NULL,
   anamnesis               TEXT         NULL,
@@ -415,6 +434,7 @@ CREATE TABLE IF NOT EXISTS vacunas (
   lote             VARCHAR(100) NULL,
   fecha_aplicacion DATE         NOT NULL,
   proxima_dosis    DATE         NULL,
+  cita_proxima_id  INT UNSIGNED NULL DEFAULT NULL COMMENT 'Cita agendada para la próxima dosis (v30)',
   notas            TEXT         NULL,
   notificado       TINYINT(1)   NOT NULL DEFAULT 0,
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -434,6 +454,7 @@ CREATE TABLE IF NOT EXISTS desparasitaciones (
   dosis            VARCHAR(100) NULL,
   fecha_aplicacion DATE         NOT NULL,
   proxima_dosis    DATE         NULL,
+  cita_proxima_id  INT UNSIGNED NULL DEFAULT NULL COMMENT 'Cita agendada para la próxima dosis (v30)',
   notas            TEXT         NULL,
   notificado       TINYINT(1)   NOT NULL DEFAULT 0,
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -468,6 +489,83 @@ CREATE TABLE IF NOT EXISTS inventario (
   INDEX idx_sede        (sede_id),
   INDEX idx_vencimiento (fecha_vencimiento),
   INDEX idx_inv_codigo_barras (codigo_barras)
+) ENGINE=InnoDB;
+
+-- ── Lotes de inventario (v31) ─────────────────────────────────
+-- inventario.cantidad es el total; aquí, el desglose por lote/vencimiento (lo demás es "sin lote")
+CREATE TABLE IF NOT EXISTS inventario_lotes (
+  id                INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  inventario_id     INT UNSIGNED  NOT NULL,
+  lote              VARCHAR(50)   NULL DEFAULT NULL,
+  fecha_vencimiento DATE          NULL DEFAULT NULL,
+  cantidad          DECIMAL(10,2) NOT NULL DEFAULT 0,
+  compra_id         INT UNSIGNED  NULL DEFAULT NULL COMMENT 'Compra que lo ingresó',
+  created_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at        TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  INDEX idx_il_producto (inventario_id, fecha_vencimiento),
+  FOREIGN KEY (inventario_id) REFERENCES inventario(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ── Traslados entre sedes (v32) ───────────────────────────────
+CREATE TABLE IF NOT EXISTS traslados (
+  id               INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  sede_origen_id   INT UNSIGNED  NOT NULL,
+  sede_destino_id  INT UNSIGNED  NOT NULL,
+  estado           ENUM('enviado','recibido','anulado') NOT NULL DEFAULT 'enviado',
+  observaciones    VARCHAR(500)  NULL DEFAULT NULL,
+  enviado_por_id   INT UNSIGNED  NOT NULL,
+  enviado_at       DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  recibido_por_id  INT UNSIGNED  NULL DEFAULT NULL,
+  recibido_at      DATETIME      NULL DEFAULT NULL,
+  obs_recepcion    VARCHAR(500)  NULL DEFAULT NULL,
+  anulado_por_id   INT UNSIGNED  NULL DEFAULT NULL,
+  anulado_at       DATETIME      NULL DEFAULT NULL,
+  motivo_anulacion VARCHAR(300)  NULL DEFAULT NULL,
+  INDEX idx_tr_origen  (sede_origen_id, estado),
+  INDEX idx_tr_destino (sede_destino_id, estado),
+  INDEX idx_tr_fecha   (enviado_at)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS traslado_items (
+  id                    INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  traslado_id           INT UNSIGNED  NOT NULL,
+  inventario_origen_id  INT UNSIGNED  NOT NULL,
+  nombre                VARCHAR(200)  NOT NULL COMMENT 'Datos del producto al enviar (para crearlo en destino)',
+  categoria             VARCHAR(30)   NOT NULL DEFAULT 'otro',
+  codigo_barras         VARCHAR(50)   NULL DEFAULT NULL,
+  unidad                VARCHAR(30)   NOT NULL DEFAULT 'unidad',
+  cantidad              DECIMAL(10,2) NOT NULL,
+  costo_unitario        DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT 'precio_compra en origen',
+  precio_venta          DECIMAL(10,2) NULL DEFAULT NULL,
+  inventario_destino_id INT UNSIGNED  NULL DEFAULT NULL,
+  homologacion          ENUM('equivalencia','codigo','nombre','manual','creado') NULL DEFAULT NULL,
+  INDEX idx_ti_traslado (traslado_id),
+  INDEX idx_ti_origen   (inventario_origen_id),
+  FOREIGN KEY (traslado_id) REFERENCES traslados(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Lotes que viajan con cada ítem (lo que no figura aquí viaja "sin lote")
+CREATE TABLE IF NOT EXISTS traslado_item_lotes (
+  id                INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  traslado_item_id  INT UNSIGNED  NOT NULL,
+  lote              VARCHAR(50)   NULL DEFAULT NULL,
+  fecha_vencimiento DATE          NULL DEFAULT NULL,
+  cantidad          DECIMAL(10,2) NOT NULL,
+  INDEX idx_til_item (traslado_item_id),
+  FOREIGN KEY (traslado_item_id) REFERENCES traslado_items(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- "Este producto de una sede es este otro en la otra sede" (sirve en ambos sentidos)
+CREATE TABLE IF NOT EXISTS inventario_equivalencias (
+  id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  inventario_origen_id  INT UNSIGNED NOT NULL,
+  inventario_destino_id INT UNSIGNED NOT NULL,
+  sede_destino_id       INT UNSIGNED NOT NULL,
+  created_at            TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_equiv (inventario_origen_id, sede_destino_id),
+  INDEX idx_equiv_destino (inventario_destino_id),
+  FOREIGN KEY (inventario_origen_id)  REFERENCES inventario(id) ON DELETE CASCADE,
+  FOREIGN KEY (inventario_destino_id) REFERENCES inventario(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- ── Estética ─────────────────────────────────────────────────
@@ -524,6 +622,7 @@ CREATE TABLE IF NOT EXISTS servicios_catalogo (
   categoria   ENUM('consulta','vacunacion','estetica','cirugia','laboratorio',
                    'medicamento','otro','eutanasia','internamiento','imagenologia') NOT NULL DEFAULT 'consulta',
   precio      DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+  costo       DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT 'Costo para la clínica (margen) — v29',
   descripcion TEXT          NULL,
   activo      TINYINT(1)    NOT NULL DEFAULT 1,
   created_at  TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -607,6 +706,7 @@ CREATE TABLE IF NOT EXISTS empresa_config (
   proforma_validez_dias SMALLINT UNSIGNED NOT NULL DEFAULT 30     COMMENT 'Validez por defecto (dias)',
   proforma_condiciones  TEXT              NULL                    COMMENT 'Condiciones al pie (NULL = texto por defecto)',
   gastos_afectan_caja   TINYINT(1)        NOT NULL DEFAULT 1      COMMENT '1 = los gastos se descuentan en el cierre de caja',
+  ocultar_terminados    TINYINT(1)        NOT NULL DEFAULT 0      COMMENT '1 = productos con stock 0 no aparecen en la venta',
   updated_at         TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -680,10 +780,22 @@ CREATE TABLE IF NOT EXISTS factura_items (
   subtotal                DECIMAL(10,2) NOT NULL DEFAULT 0.00
                           COMMENT 'Precio final despues del descuento por item',
   inventario_id           INT UNSIGNED  NULL DEFAULT NULL,
+  servicio_id             INT UNSIGNED  NULL DEFAULT NULL COMMENT 'Servicio del catálogo vendido (v29)',
   precio_compra_snapshot  DECIMAL(10,2) NOT NULL DEFAULT 0.00
-                          COMMENT 'Precio de compra al momento de la venta (para reportes de rentabilidad)',
+                          COMMENT 'Costo al momento de la venta: precio de compra (producto) o costo (servicio)',
   FOREIGN KEY (factura_id)    REFERENCES facturas(id)   ON DELETE CASCADE,
-  FOREIGN KEY (inventario_id) REFERENCES inventario(id) ON DELETE SET NULL
+  FOREIGN KEY (inventario_id) REFERENCES inventario(id) ON DELETE SET NULL,
+  INDEX idx_fitem_servicio (servicio_id)
+) ENGINE=InnoDB;
+
+-- De qué lote salió cada venta (v31), para devolverlo al anular
+CREATE TABLE IF NOT EXISTS factura_item_lotes (
+  id              INT UNSIGNED  AUTO_INCREMENT PRIMARY KEY,
+  factura_item_id INT UNSIGNED  NOT NULL,
+  lote_id         INT UNSIGNED  NOT NULL,
+  cantidad        DECIMAL(10,2) NOT NULL,
+  INDEX idx_fil_item (factura_item_id),
+  INDEX idx_fil_lote (lote_id)
 ) ENGINE=InnoDB;
 
 -- ── Pagos de factura ─────────────────────────────────────────
@@ -839,6 +951,7 @@ CREATE TABLE IF NOT EXISTS gastos (
   metodo_pago       ENUM('efectivo','tarjeta','transferencia','yape','plin') NOT NULL DEFAULT 'efectivo',
   proveedor         VARCHAR(120)  NULL,
   comprobante       VARCHAR(60)   NULL COMMENT 'N° de boleta/factura/recibo del proveedor',
+  compra_id         INT UNSIGNED  NULL DEFAULT NULL COMMENT 'Pago de esta compra (v28)',
   registrado_por_id INT UNSIGNED  NOT NULL,
   cierre_id         INT UNSIGNED  NULL DEFAULT NULL COMMENT 'Cierre de caja que lo incluyó',
   anulado           TINYINT(1)    NOT NULL DEFAULT 0,
@@ -853,7 +966,8 @@ CREATE TABLE IF NOT EXISTS gastos (
   INDEX idx_fecha     (fecha),
   INDEX idx_sede      (sede_id),
   INDEX idx_categoria (categoria_id),
-  INDEX idx_cierre    (cierre_id)
+  INDEX idx_cierre    (cierre_id),
+  INDEX idx_compra    (compra_id)
 ) ENGINE=InnoDB;
 
 -- ── Compras de inventario (v23) ──────────────────────────────
@@ -873,11 +987,18 @@ CREATE TABLE IF NOT EXISTS compras (
   igv                DECIMAL(12,2) NOT NULL DEFAULT 0,
   total              DECIMAL(12,2) NOT NULL DEFAULT 0,
   observaciones      VARCHAR(255)  NULL,
+  -- Pago (v28): cada pago es un gasto con gastos.compra_id
+  condicion_pago     ENUM('contado','credito') NOT NULL DEFAULT 'contado',
+  fecha_limite_pago  DATE          NULL,
+  pagado_externo     DECIMAL(12,2) NOT NULL DEFAULT 0 COMMENT 'Pagado fuera del sistema (compras anteriores a v28)',
+  monto_pagado       DECIMAL(12,2) NOT NULL DEFAULT 0 COMMENT 'pagado_externo + pagos vigentes (gastos.compra_id)',
+  estado_pago        ENUM('pendiente','parcial','pagado') NOT NULL DEFAULT 'pendiente',
   registrado_por_id  INT UNSIGNED  NOT NULL,
   created_at         TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_compras_fecha (fecha_emision),
   INDEX idx_compras_sede  (sede_id),
   INDEX idx_compras_doc   (proveedor_ruc, serie, numero),
+  INDEX idx_compras_pago  (estado_pago, fecha_limite_pago),
   FOREIGN KEY (registrado_por_id) REFERENCES usuarios(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 

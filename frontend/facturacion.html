@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="css/app.css?v=20261205-acciones"/>
   <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
   <script src="js/shared.js"></script>
+  <script src="js/lotes.js?v=20261205"></script>
   <script src="js/layout.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -780,7 +781,7 @@ async function _cargarServicios() {
 // Búsqueda de inventario: siempre contra el backend con el texto
 async function _buscarInventario(q) {
   try {
-    var res = await api('/inventario?search='+encodeURIComponent(q)+'&limit=20&page=1');
+    var res = await api('/inventario?search='+encodeURIComponent(q)+'&limit=20&page=1&orden=vencimiento&venta=1');
     if (res?.ok) {
       var d = await res.json();
       return (d.data || []).map(function(i){
@@ -1186,6 +1187,7 @@ function addItem(desc, cant, pu) {
           ' oninput="calcularTotales()"/>' +
         '<span style="font-size:.72rem;color:#be123c;font-weight:700">%</span>' +
         '<input type="hidden" data-f="inv-id" value="0"/>' +
+        '<input type="hidden" data-f="svc-id" value="0"/>' +
       '</div>' +
     '</div>' +
     '<div class="item-del-col">' +
@@ -1241,10 +1243,12 @@ function _renderItemAC(matches, id) {
     var precio = parseFloat(item.precio || item.precio_unitario || 0);
     var colores= _catColors[cat] || '#f8faf8;color:#4b5f57';
     var stock  = item._tipo==='inventario' ? ' · 📦 '+item.cantidad+' '+(item.unidad||'') : '';
+    var vence  = item._tipo==='inventario' && typeof htmlVence==='function' ? htmlVence(venceDeInventario(item), true) : '';
     var invId  = item._tipo==='inventario' ? item.id : 0;
-    return '<li onmousedown="selItemAC(event,'+id+',\''+esc(item.nombre)+'\','+parseFloat(precio)+','+invId+')">' +
+    var svcId  = item._tipo==='servicio' ? item.id : 0;
+    return '<li onmousedown="selItemAC(event,'+id+',\''+esc(item.nombre)+'\','+parseFloat(precio)+','+invId+','+svcId+')">' +
       '<span class="ac-cat-pill" style="background:'+colores+'">'+cat+'</span>' +
-      '<span style="flex:1;font-weight:600">'+esc(item.nombre)+'</span>' +
+      '<span style="flex:1;font-weight:600">'+esc(item.nombre)+(vence?' <span style="font-weight:400">'+vence+'</span>':'')+'</span>' +
       '<span style="font-size:.7rem;color:var(--ink-faint)">S/. '+parseFloat(precio).toFixed(2)+stock+'</span>' +
       '</li>';
   }).join('');
@@ -1283,13 +1287,15 @@ async function buscarItemAC(input, id) {
   }, 250);
 }
 
-function selItemAC(e, id, nombre, precio, invId) {
+function selItemAC(e, id, nombre, precio, invId, svcId) {
   e.preventDefault();
   var div = document.getElementById('item-'+id);
   div.querySelector('[data-f="desc"]').value  = nombre;
   div.querySelector('[data-f="pu"]').value    = precio;
   var hiddenInv = div.querySelector('[data-f="inv-id"]');
   if (hiddenInv) hiddenInv.value = invId || 0;
+  var hiddenSvc = div.querySelector('[data-f="svc-id"]');
+  if (hiddenSvc) hiddenSvc.value = svcId || 0;
   document.getElementById('ac-'+id).style.display='none';
   calcularTotales();
 }
@@ -1485,8 +1491,10 @@ async function emitirFactura() {
     var pu   = parseFloat(div.querySelector('[data-f="pu"]')?.value)||0;
     var dpct = parseFloat(div.querySelector('[data-f="dpct"]')?.value)||0;
     var invId = parseInt(div.querySelector('[data-f="inv-id"]')?.value) || null;
+    var svcId = parseInt(div.querySelector('[data-f="svc-id"]')?.value) || null;
     if (!desc) { ok=false; return; }
-    items.push({ descripcion:desc, cantidad:cant, precio_unit:pu, descuento_pct:dpct, inventario_id: invId || undefined });
+    items.push({ descripcion:desc, cantidad:cant, precio_unit:pu, descuento_pct:dpct,
+                 inventario_id: invId || undefined, servicio_id: invId ? undefined : (svcId || undefined) });
   });
   if (!ok)          { toast('Completa la descripción de todos los ítems.','warning'); return; }
   if (!items.length){ toast('Agrega al menos un ítem.','warning'); return; }

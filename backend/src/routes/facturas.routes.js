@@ -8,6 +8,8 @@ const { emitirSala } = require('../sockets/emitir');
 
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
 const { TOLERANCIA, diaPagoSql, PAGADO_SQL, redondear } = require('../services/pagos.service');
+const { columnaExiste } = require('../services/esquema.service');
+const lotes = require('../services/lotes.service');
 
 const router = Router();
 router.use(authenticate);
@@ -182,6 +184,10 @@ router.post('/', requirePermiso('facturacion.crear'), auditMiddleware('facturaci
     }
 
     const sedeId = sedeEscritura(req);
+    // v29: líneas de servicio unidas al catálogo, con su costo del momento
+    const conServicio = await columnaExiste(req, 'factura_items', 'servicio_id');
+    // v31: la salida de productos sale de los lotes (FEFO)
+    const conLotes = await lotes.conLotes(req);
 
     const result = await req.db.withTransaction(async (conn) => {
       // ── Proforma de origen: bloquear y validar ─────────────────
@@ -257,6 +263,7 @@ router.post('/', requirePermiso('facturacion.crear'), auditMiddleware('facturaci
           descuento_monto: descMonto,
           subtotal      : sub,
           inventario_id : it.inventario_id || null,
+          servicio_id   : it.inventario_id ? null : (parseInt(it.servicio_id) || null),
         };
       });
 
@@ -365,23 +372,39 @@ router.post('/', requirePermiso('facturacion.crear'), auditMiddleware('facturaci
       for (const it of itemsCalc) {
         const invId = it.inventario_id ? parseInt(it.inventario_id) : null;
 
-        // Snapshot del precio de compra en el momento de la venta
+        // Snapshot del costo en el momento de la venta: precio de compra (producto) o costo (servicio)
         let precioCompraSnap = 0;
+        let svcId = null;
         if (invId) {
           const [[inv]] = await conn.execute(
             'SELECT precio_compra FROM inventario WHERE id = ?', [invId]
           );
           if (inv) precioCompraSnap = parseFloat(inv.precio_compra) || 0;
+        } else if (conServicio && it.servicio_id) {
+          const [[svc]] = await conn.execute('SELECT id, costo FROM servicios_catalogo WHERE id = ?', [it.servicio_id]);
+          if (svc) { svcId = svc.id; precioCompraSnap = parseFloat(svc.costo) || 0; }
         }
 
-        await conn.execute(
-          `INSERT INTO factura_items
-             (factura_id, descripcion, cantidad, precio_unit, descuento_pct, descuento_monto,
-              subtotal, inventario_id, precio_compra_snapshot)
-           VALUES (?,?,?,?,?,?,?,?,?)`,
-          [facturaId, it.descripcion, it.cantidad, it.precio_unit,
-           it.descuento_pct, it.descuento_monto, it.subtotal, invId, precioCompraSnap]
-        );
+        let itemRes;
+        if (conServicio) {
+          [itemRes] = await conn.execute(
+            `INSERT INTO factura_items
+               (factura_id, descripcion, cantidad, precio_unit, descuento_pct, descuento_monto,
+                subtotal, inventario_id, servicio_id, precio_compra_snapshot)
+             VALUES (?,?,?,?,?,?,?,?,?,?)`,
+            [facturaId, it.descripcion, it.cantidad, it.precio_unit,
+             it.descuento_pct, it.descuento_monto, it.subtotal, invId, svcId, precioCompraSnap]
+          );
+        } else {
+          [itemRes] = await conn.execute(
+            `INSERT INTO factura_items
+               (factura_id, descripcion, cantidad, precio_unit, descuento_pct, descuento_monto,
+                subtotal, inventario_id, precio_compra_snapshot)
+             VALUES (?,?,?,?,?,?,?,?,?)`,
+            [facturaId, it.descripcion, it.cantidad, it.precio_unit,
+             it.descuento_pct, it.descuento_monto, it.subtotal, invId, precioCompraSnap]
+          );
+        }
 
         // Descontar stock
         if (invId) {
@@ -389,6 +412,7 @@ router.post('/', requirePermiso('facturacion.crear'), auditMiddleware('facturaci
             'UPDATE inventario SET cantidad = GREATEST(0, cantidad - ?) WHERE id = ?',
             [it.cantidad, invId]
           );
+          if (conLotes) await lotes.salidaVenta(conn, invId, it.cantidad, itemRes.insertId);
           const [[inv]] = await conn.execute(
             'SELECT nombre, cantidad, stock_minimo, unidad FROM inventario WHERE id = ?', [invId]
           );
@@ -539,15 +563,19 @@ router.patch('/:id/anular', requirePermiso('facturacion.anular'), auditMiddlewar
 
     // Devolver stock
     const items = await req.db.query(
-      'SELECT inventario_id, cantidad FROM factura_items WHERE factura_id = ? AND inventario_id IS NOT NULL',
+      'SELECT id, inventario_id, cantidad FROM factura_items WHERE factura_id = ? AND inventario_id IS NOT NULL',
       [req.params.id]
     );
     const io = req.app.get('io');
+    const conLotes = await lotes.conLotes(req);
     for (const item of items) {
-      await req.db.query(
-        'UPDATE inventario SET cantidad = cantidad + ?, updated_at=NOW() WHERE id = ?',
-        [item.cantidad, item.inventario_id]
-      );
+      await req.db.withTransaction(async (conn) => {
+        await conn.execute(
+          'UPDATE inventario SET cantidad = cantidad + ?, updated_at=NOW() WHERE id = ?',
+          [item.cantidad, item.inventario_id]
+        );
+        if (conLotes) await lotes.devolverVenta(conn, item.id, item.inventario_id);   // al mismo lote
+      });
       if (io) {
         const [inv] = await req.db.query(
           'SELECT nombre, cantidad, unidad FROM inventario WHERE id = ?', [item.inventario_id]

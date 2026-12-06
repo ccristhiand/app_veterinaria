@@ -23,6 +23,7 @@ const citaRoutes        = require('./routes/citas.routes');
 const historiaRoutes    = require('./routes/historia.routes');
 const inventarioRoutes  = require('./routes/inventario.routes');
 const comprasRoutes     = require('./routes/compras.routes');
+const trasladosRoutes   = require('./routes/traslados.routes');
 const notifRoutes       = require('./routes/notificaciones.routes');
 const usuarioRoutes     = require('./routes/usuarios.routes');
 const vacunaRoutes      = require('./routes/vacunas.routes');
@@ -190,6 +191,7 @@ app.use(`${API}/mascotas`,         mascotaFotoRoutes);        // ← NUEVO: /mas
 app.use(`${API}/citas`,            citaRoutes);
 app.use(`${API}/historia`,         historiaRoutes);
 app.use(`${API}/inventario/compras`, comprasRoutes);         // ← antes de /inventario (choca con /:id)
+app.use(`${API}/inventario/traslados`, trasladosRoutes);     // ← v32, también antes de /inventario
 app.use(`${API}/inventario`,       inventarioRoutes);
 app.use(`${API}/notificaciones`,   notifRoutes);
 app.use(`${API}/usuarios`,         usuarioRoutes);

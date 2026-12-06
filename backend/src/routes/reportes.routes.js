@@ -928,8 +928,9 @@ router.get('/atenciones-por-sede', requirePermiso('reportes.ver'), async (req, r
 });
 
 // ── GET /api/v1/reportes/rentabilidad ────────────────────────────
-// El margen se calcula solo sobre ítems con costo conocido (productos con precio de compra).
-// Antes los servicios (sin costo) contaban con 100% de margen e inflaban el total.
+// El margen se calcula solo sobre ítems con costo conocido: productos con precio de compra y,
+// desde v29, servicios con costo cargado (precio_compra_snapshot guarda el costo del momento).
+// Los ítems sin costo no entran al margen (contarían con 100% e inflarían el total).
 router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, next) => {
   try {
     const { d, h } = periodo(req);
@@ -947,8 +948,10 @@ router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, nex
       filtroItems = 'AND fi.inventario_id IS NULL';
     }
 
-    const CON_COSTO = 'fi.inventario_id IS NOT NULL AND fi.precio_compra_snapshot > 0';
-    const COSTO     = `CASE WHEN ${CON_COSTO} THEN fi.precio_compra_snapshot * fi.cantidad ELSE 0 END`;
+    // Solo productos y servicios guardan costo (las líneas libres quedan en 0)
+    const CON_COSTO      = 'fi.precio_compra_snapshot > 0';
+    const CON_COSTO_PROD = 'fi.inventario_id IS NOT NULL AND fi.precio_compra_snapshot > 0';
+    const COSTO          = `CASE WHEN ${CON_COSTO} THEN fi.precio_compra_snapshot * fi.cantidad ELSE 0 END`;
 
     const [kpis] = await req.db.query(
       `SELECT
@@ -998,7 +1001,7 @@ router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, nex
                 ELSE 0 END AS margen_pct
          FROM facturas f
          JOIN factura_items fi ON fi.factura_id = f.id
-         ${sf} AND ${CON_COSTO}
+         ${sf} AND ${CON_COSTO_PROD}
          GROUP BY fi.descripcion
          ORDER BY ganancia DESC
          LIMIT 10`,
@@ -1012,7 +1015,9 @@ router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, nex
         `SELECT
            fi.descripcion,
            SUM(fi.cantidad) AS cantidad_total,
-           SUM(fi.subtotal) AS ingreso_total
+           SUM(fi.subtotal) AS ingreso_total,
+           SUM(${COSTO}) AS costo_total,
+           SUM(CASE WHEN ${CON_COSTO} THEN fi.subtotal ELSE 0 END) AS ingreso_con_costo
          FROM facturas f
          JOIN factura_items fi ON fi.factura_id = f.id
          ${sf} AND fi.inventario_id IS NULL
@@ -1022,6 +1027,15 @@ router.get('/rentabilidad', requirePermiso('reportes.ver'), async (req, res, nex
         p
       );
     }
+
+    // Servicios: ganancia y margen sobre las ventas que tenían costo cargado
+    topServicios = topServicios.map(s => {
+      const ing = num(s.ingreso_total), ingCC = num(s.ingreso_con_costo), cos = num(s.costo_total);
+      return { ...s, ingreso_total: ing, costo_total: cos, ingreso_con_costo: ingCC,
+               con_costo: ingCC > 0, ganancia: +(ingCC - cos).toFixed(2),
+               margen_pct: ingCC > 0 ? +(((ingCC - cos) / ingCC) * 100).toFixed(2) : null,
+               cobertura_pct: ing > 0 ? +((ingCC / ing) * 100).toFixed(1) : 0 };
+    });
 
     return res.json({
       success: true,

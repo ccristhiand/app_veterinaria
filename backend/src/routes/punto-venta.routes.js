@@ -20,6 +20,22 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const { filtroSede } = require('../services/sede.service');
+const lotes = require('../services/lotes.service');
+const { ocultarTerminados } = require('../services/terminados.service');
+
+/**
+ * Vencimiento de lo que se vende (v31: el lote FEFO; sin v31: el del producto si no venció)
+ * y cuánto stock está vencido. Columnas extra para SELECT * FROM inventario.
+ */
+async function colsVenc(req) {
+  if (await lotes.conLotes(req)) return { cols: lotes.COLS_VENTA('inventario'), orden: 'venc_venta' };
+  return {
+    cols: `, IF(fecha_vencimiento >= CURDATE(), DATE_FORMAT(fecha_vencimiento, '%Y-%m-%d'), NULL) AS venc_venta,
+            IF(fecha_vencimiento >= CURDATE() OR fecha_vencimiento IS NULL, lote, NULL) AS lote_venta,
+            IF(fecha_vencimiento < CURDATE(), cantidad, 0) AS cant_vencida`,
+    orden: 'venc_venta',
+  };
+}
 
 const router = Router();
 router.use(authenticate);
@@ -68,6 +84,10 @@ function mapProducto(i) {
     unidad       : i.unidad || 'unidad',
     codigo_barras: i.codigo_barras || null,
     favorito     : !!i.favorito,
+    vence        : i.venc_venta || null,                      // lo que se venderá primero (FEFO)
+    lote         : i.lote_venta || null,
+    vencido      : parseFloat(i.cant_vencida) || 0,           // unidades vencidas en stock
+    lotes        : i.n_lotes != null ? parseInt(i.n_lotes) : null,
   };
 }
 
@@ -127,25 +147,34 @@ router.get('/buscar', async (req, res, next) => {
     if (!q) return res.json({ success: true, data: { exacto: null, resultados: [] } });
 
     const { sql: sedeSql, params: sedePar } = filtroSede(req, 'sede_id');
+    const cv = await colsVenc(req);
+    // v33: "Terminados" (stock 0) ocultos si la clínica lo activó
+    const ocultar = await ocultarTerminados(req);
+    const sinTerm = ocultar ? ' AND cantidad > 0' : '';
 
     // 1) Código de barras exacto
-    let exacto = null;
+    let exacto = null, terminado = null;
     try {
       const [p] = await req.db.query(
-        `SELECT * FROM inventario WHERE codigo_barras = ? ${sedeSql} ORDER BY cantidad DESC LIMIT 1`,
+        `SELECT *${cv.cols} FROM inventario WHERE codigo_barras = ? ${sedeSql}
+         ORDER BY cantidad > 0 DESC, ${cv.orden} IS NULL, ${cv.orden} ASC, cantidad DESC LIMIT 1`,
         [q, ...sedePar]
       );
-      if (p) exacto = mapProducto(p);
+      // Escaneado pero terminado: no se ofrece, solo se avisa (para que no parezca "código desconocido")
+      if (p && ocultar && !(parseFloat(p.cantidad) > 0)) terminado = p.nombre;
+      else if (p) exacto = mapProducto(p);
     } catch (e) { if (migracionFaltante(e)) return errorMigracion(res); throw e; }
 
     if (exacto) return res.json({ success: true, data: { exacto, resultados: [exacto] } });
+    if (terminado) return res.json({ success: true, data: { exacto: null, resultados: [], terminado } });
 
     // 2) Por nombre
     const like = `%${q}%`;
     const productos = await req.db.query(
-      `SELECT * FROM inventario
-       WHERE (nombre LIKE ? OR codigo_barras LIKE ?) ${sedeSql}
-       ORDER BY (nombre LIKE ?) DESC, cantidad > 0 DESC, nombre
+      // Con stock primero y, entre ellos, lo que vence antes (pedido del cliente: FEFO visible)
+      `SELECT *${cv.cols} FROM inventario
+       WHERE (nombre LIKE ? OR codigo_barras LIKE ?) ${sedeSql}${sinTerm}
+       ORDER BY cantidad > 0 DESC, ${cv.orden} IS NULL, ${cv.orden} ASC, (nombre LIKE ?) DESC, nombre
        LIMIT 15`,
       [like, `${q}%`, ...sedePar, `${q}%`]
     );
@@ -170,10 +199,12 @@ router.get('/buscar', async (req, res, next) => {
 router.get('/favoritos', async (req, res, next) => {
   try {
     const { sql: sedeSql, params: sedePar } = filtroSede(req, 'sede_id');
+    const cv = await colsVenc(req);
+    const sinTerm = await ocultarTerminados(req) ? ' AND cantidad > 0' : '';
     let rows;
     try {
       rows = await req.db.query(
-        `SELECT * FROM inventario WHERE favorito = 1 ${sedeSql} ORDER BY nombre LIMIT 24`,
+        `SELECT *${cv.cols} FROM inventario WHERE favorito = 1 ${sedeSql}${sinTerm} ORDER BY nombre LIMIT 24`,
         sedePar
       );
     } catch (e) { if (migracionFaltante(e)) return errorMigracion(res); throw e; }

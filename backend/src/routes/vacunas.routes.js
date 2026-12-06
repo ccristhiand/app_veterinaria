@@ -4,6 +4,7 @@ const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.middleware');
+const { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita } = require('../services/cita-proxima.service');
 
 
 const router = Router();
@@ -12,11 +13,12 @@ router.use(authenticate);
 router.get('/', async (req, res, next) => {
   try {
     const { mascota_id, proximas } = req.query;
+    const ci = await selectCita(req, 'vacunas', 'v');
     let sql = `SELECT v.*, u.nombre AS veterinario_nombre,
-                      m.nombre AS mascota_nombre
+                      m.nombre AS mascota_nombre${ci.cols}
                FROM vacunas v
                JOIN usuarios u ON u.id = v.veterinario_id
-               JOIN mascotas m ON m.id = v.mascota_id
+               JOIN mascotas m ON m.id = v.mascota_id${ci.join}
                WHERE 1=1`;
     const params = [];
     if (mascota_id) { sql += ' AND v.mascota_id = ?'; params.push(mascota_id); }
@@ -32,15 +34,27 @@ router.post('/', requirePermiso('preventivo.crear'), auditMiddleware('vacunas:cr
     const { mascota_id, cita_id, nombre, fabricante, lote, fecha_aplicacion, proxima_dosis, notas } = req.body;
     if (!mascota_id || !nombre || !fecha_aplicacion)
       return res.status(422).json({ success: false, message: 'mascota_id, nombre y fecha requeridos.' });
-    const result = await req.db.query(
-      `INSERT INTO vacunas (mascota_id, veterinario_id, nombre, fabricante, lote, fecha_aplicacion, proxima_dosis, notas)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      [mascota_id, req.user.id, nombre, fabricante||null, lote||null, fecha_aplicacion, proxima_dosis||null, notas||null]
-    );
-    if (cita_id) {
-      await req.db.query("UPDATE citas SET estado='completada' WHERE id=?", [cita_id]);
-    }
-    return res.status(201).json({ success: true, data: { id: result.insertId } });
+    // Cita de la próxima dosis (opcional): por defecto el día de la próxima dosis
+    const cp = await leerCitaProxima(req,
+      req.body.cita_proxima && { fecha: proxima_dosis, ...req.body.cita_proxima },
+      { tipo: 'vacuna', motivo: `Vacuna: ${nombre}`, fechaMinima: fecha_aplicacion,
+        notas: `Próxima dosis de ${nombre} (agendada al registrar la vacuna)` });
+    if (cp?.error) return res.status(cp.status).json({ success: false, code: cp.code, message: cp.message });
+
+    const out = await req.db.withTransaction(async (conn) => {
+      const [ins] = await conn.execute(
+        `INSERT INTO vacunas (mascota_id, veterinario_id, nombre, fabricante, lote, fecha_aplicacion, proxima_dosis, notas)
+         VALUES (?,?,?,?,?,?,?,?)`,
+        [mascota_id, req.user.id, nombre, fabricante||null, lote||null, fecha_aplicacion, proxima_dosis||null, notas||null]
+      );
+      if (cita_id) await conn.execute("UPDATE citas SET estado='completada' WHERE id=?", [cita_id]);
+      const cita = cp ? await crearCitaProxima(conn, req, cp, mascota_id) : null;
+      if (cita) await enlazarCita(conn, req, 'vacunas', ins.insertId, cita.id);
+      return { id: ins.insertId, cita };
+    });
+    await avisarCitaNueva(req, out.cita);
+    return res.status(201).json({ success: true, data: { id: out.id, cita_proxima_id: out.cita?.id || null },
+      message: 'Vacuna registrada' + textoCita(out.cita) + '.' });
   } catch (err) { next(err); }
 });
 

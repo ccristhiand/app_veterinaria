@@ -5,6 +5,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { puede } = require('../services/permisos.service');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
+const { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita } = require('../services/cita-proxima.service');
 const { obtenerBlobsExamenes, borrarBlobsExamenes } = require('./examenes.routes'); // ← NUEVO: limpiar archivos de exámenes en Azure
 
 const router = Router();
@@ -15,10 +16,11 @@ router.get('/', async (req, res, next) => {
   try {
     const { mascota_id } = req.query;
     if (!mascota_id) return res.status(422).json({ success: false, message: 'mascota_id requerido.' });
+    const ci = await selectCita(req, 'historia_clinica', 'h');
     const rows = await req.db.query(
-      `SELECT h.*, u.nombre AS veterinario_nombre
+      `SELECT h.*, u.nombre AS veterinario_nombre${ci.cols}
        FROM historia_clinica h
-       JOIN usuarios u ON u.id = h.veterinario_id
+       JOIN usuarios u ON u.id = h.veterinario_id${ci.join}
        WHERE h.mascota_id = ?
        ORDER BY h.fecha DESC`, [mascota_id]
     );
@@ -195,6 +197,13 @@ router.post('/', requirePermiso('historia.crear'), auditMiddleware('historia_cli
     if (!mascota_id || !motivo)
       return res.status(422).json({ success: false, message: 'mascota_id y motivo requeridos.' });
 
+    // Cita de control (opcional): la fecha la elige el profesional
+    const fechaAtencion = String(fecha || '').slice(0, 10) || null;
+    const cp = await leerCitaProxima(req, req.body.cita_proxima,
+      { tipo: 'medica', motivo: `Control: ${String(motivo).trim()}`, fechaMinima: fechaAtencion,
+        notas: 'Control agendado al registrar la atención' });
+    if (cp?.error) return res.status(cp.status).json({ success: false, code: cp.code, message: cp.message });
+
     const result = await req.db.withTransaction(async (conn) => {
       const [ins] = await conn.execute(
         `INSERT INTO historia_clinica
@@ -219,9 +228,14 @@ router.post('/', requirePermiso('historia.crear'), auditMiddleware('historia_cli
       if (cita_id) {
         await conn.execute("UPDATE citas SET estado='completada' WHERE id=?", [cita_id]);
       }
-      return { id: hId };
+      const cita = cp ? await crearCitaProxima(conn, req, cp, mascota_id) : null;
+      if (cita) await enlazarCita(conn, req, 'historia_clinica', hId, cita.id);
+      return { id: hId, cita };
     });
-    return res.status(201).json({ success: true, data: result });
+    await avisarCitaNueva(req, result.cita);
+    return res.status(201).json({ success: true,
+      data: { id: result.id, cita_proxima_id: result.cita?.id || null },
+      message: 'Atención registrada' + textoCita(result.cita) + '.' });
   } catch (err) { next(err); }
 });
 

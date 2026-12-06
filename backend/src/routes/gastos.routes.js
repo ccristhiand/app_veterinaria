@@ -8,6 +8,10 @@
  * esperado y los demás se muestran contra su método (tarjeta, Yape, Plin, transferencia).
  * No se eliminan: se anulan con motivo (queda auditoría). Un gasto que pertenece a un
  * cierre ya cerrado no se puede editar ni anular.
+ *
+ * Los pagos de compras de inventario también son gastos (gastos.compra_id, migración v28):
+ * se crean desde Inventario → Compras. Aquí no se les cambia el monto; al anularlos, el
+ * saldo de su compra vuelve a subir.
  */
 
 const { Router } = require('express');
@@ -19,6 +23,7 @@ const {
   METODOS_PAGO, SELECT_GASTO, hoyTenant, cajaCerradaDelDia, gastosAfectanCaja,
 } = require('../services/gastos.service');
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
+const { recalcularPagoCompra } = require('../services/compras-pagos.service');
 
 const router = Router();
 router.use(authenticate);
@@ -233,6 +238,10 @@ router.put('/:id', requirePermiso('gastos.editar'), auditMiddleware('gastos:actu
     if (bloqueo) return res.status(422).json({ success: false, message: bloqueo });
 
     const d = await validarGasto(req, req.body);
+    if (g.compra_id && Math.abs(d.monto - parseFloat(g.monto)) > 0.004)
+      return res.status(422).json({ success: false, message:
+        'Este gasto es un pago de una compra de inventario: no se le puede cambiar el monto. ' +
+        'Anúlalo y registra el pago de nuevo desde Inventario → Compras.' });
     if (d.fecha !== g.fecha && await gastosAfectanCaja(req.db.query) && await cajaCerradaDelDia(req.db.query, { fecha: d.fecha, sedeId: g.sede_id }))
       return res.status(422).json({ success: false, message: 'La caja de la nueva fecha ya está cerrada.' });
 
@@ -265,8 +274,11 @@ router.patch('/:id/anular', requirePermiso('gastos.anular'), auditMiddleware('ga
        WHERE id=?`,
       [req.user.id, motivo, g.id]
     );
+    // Pago de una compra: vuelve a subir su saldo
+    if (g.compra_id) await recalcularPagoCompra(req.db.query, g.compra_id);
     notificar(req, { id: g.id, fecha: g.fecha, sede_id: g.sede_id });
-    return res.json({ success: true, message: 'Gasto anulado.' });
+    return res.json({ success: true, message: g.compra_id
+      ? 'Gasto anulado. La compra vuelve a tener ese monto pendiente de pago.' : 'Gasto anulado.' });
   } catch (err) { next(err); }
 });
 

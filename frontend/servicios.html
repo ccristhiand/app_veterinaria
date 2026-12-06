@@ -101,8 +101,21 @@
         </div>
         <div>
           <label class="vlabel">Precio (S/.) *</label>
-          <input id="svc-precio" type="number" min="0" step="0.50" class="vinput" placeholder="0.00"/>
+          <input id="svc-precio" type="number" min="0" step="0.50" class="vinput" placeholder="0.00" oninput="pintarMargenModal()"/>
         </div>
+      </div>
+      <div id="svc-costo-wrap" style="display:none">
+        <div class="grid grid-cols-2 gap-4" style="align-items:end">
+          <div>
+            <label class="vlabel">Costo para la clínica (S/.)</label>
+            <input id="svc-costo" type="number" min="0" step="0.50" class="vinput" placeholder="0.00" oninput="pintarMargenModal()"/>
+          </div>
+          <div id="svc-margen" style="font-size:.8rem;padding-bottom:.6rem"></div>
+        </div>
+        <p style="font-size:.7rem;color:var(--ink-faint);margin-top:.35rem;line-height:1.45">
+          Insumos, materiales y honorarios que cuesta dar el servicio. Se usa para el margen en
+          <b>Reportes → Rentabilidad</b>. Cada venta guarda el costo de ese momento.
+        </p>
       </div>
       <div>
         <label class="vlabel">Descripción (opcional)</label>
@@ -126,6 +139,22 @@
 <script>
 let todosLosServicios = [];
 let esAdmin = false;
+let verCostos = false;   // la API manda el costo solo a quien puede crear/editar servicios (y con la migración v29)
+
+/** Margen de un precio y costo: { monto, pct } o null si no hay costo */
+function margenDe(precio, costo) {
+  precio = parseFloat(precio) || 0; costo = parseFloat(costo) || 0;
+  if (!(costo > 0)) return null;
+  return { monto: precio - costo, pct: precio > 0 ? (precio - costo) / precio * 100 : null };
+}
+function colorMargen(pct) { return pct == null || pct < 0 ? '#be123c' : pct >= 50 ? '#15803d' : pct >= 20 ? '#b45309' : '#be123c'; }
+
+function pintarMargenModal() {
+  const m = margenDe(document.getElementById('svc-precio').value, document.getElementById('svc-costo').value);
+  document.getElementById('svc-margen').innerHTML = m
+    ? `Margen: <b style="color:${colorMargen(m.pct)}">S/. ${m.monto.toFixed(2)}${m.pct != null ? ' (' + m.pct.toFixed(1) + '%)' : ''}</b>`
+    : '<span style="color:var(--ink-faint)">Sin costo: no entra al margen.</span>';
+}
 let tabActual = (location.hash === '#examenes') ? 'examenes' : 'servicios';
 
 // Exámenes = servicios con estas categorías (se usan en Historia Clínica y Facturación)
@@ -200,7 +229,9 @@ async function cargar() {
   try {
     const res = await api(`/servicios${todos ? '?todos=1' : ''}`);
     if (!res) return;
-    todosLosServicios = (await res.json()).data || [];
+    const json = await res.json();
+    todosLosServicios = json.data || [];
+    verCostos = !!json.costos;
     renderStats();
     filtrar();
   } catch {
@@ -231,6 +262,18 @@ function renderStats() {
       statCard('🩻', counts.imagenologia || 0, 'Imagenología', catConfig.imagenologia.color) +
       statCard('📋', activos.length,           'Total activos', '#4b5f57') +
       statCard(sinPrecio ? '⚠️' : '✅', sinPrecio, 'Sin precio', sinPrecio ? '#b45309' : '#15803d');
+    return;
+  }
+  if (verCostos) {
+    // Con costos: cuántos tienen costo y el margen promedio de esos
+    const conCosto = activos.filter(s => parseFloat(s.costo) > 0);
+    const conPrecio = conCosto.filter(s => parseFloat(s.precio) > 0);
+    const prom = conPrecio.length ? conPrecio.reduce((a, s) => a + margenDe(s.precio, s.costo).pct, 0) / conPrecio.length : null;
+    document.getElementById('stats-cats').innerHTML =
+      statCard('🛎️', activos.length, 'Servicios activos', '#4b5f57') +
+      statCard('💰', conCosto.length, 'Con costo', '#1d4ed8') +
+      statCard(activos.length - conCosto.length ? '⚠️' : '✅', activos.length - conCosto.length, 'Sin costo', activos.length - conCosto.length ? '#b45309' : '#15803d') +
+      statCard('📈', prom == null ? '—' : prom.toFixed(1) + '%', 'Margen promedio', colorMargen(prom));
     return;
   }
   document.getElementById('stats-cats').innerHTML = catsDeTab('servicios').slice(0,4).map(c => {
@@ -283,6 +326,7 @@ function filtrar() {
       ${s.descripcion ? `<p style="font-size:.74rem;color:var(--ink-soft);margin-bottom:.75rem;
         line-height:1.5;min-height:36px">${esc(s.descripcion)}</p>` :
         `<div style="min-height:36px;margin-bottom:.75rem"></div>`}
+      ${verCostos ? lineaCosto(s) : ''}
       <div style="display:flex;align-items:center;justify-content:space-between;
         padding-top:.75rem;border-top:1px solid var(--line)">
         <p style="font-size:1.15rem;font-weight:800;color:${cfg.color}">
@@ -303,6 +347,15 @@ function filtrar() {
   }).join('');
 }
 
+/** Costo y margen en la tarjeta (solo para quien gestiona el catálogo) */
+function lineaCosto(s) {
+  const m = margenDe(s.precio, s.costo);
+  if (!m) return `<p style="font-size:.7rem;color:#b45309;margin:-.3rem 0 .6rem">⚠️ Sin costo cargado</p>`;
+  return `<p style="font-size:.72rem;color:var(--ink-soft);margin:-.3rem 0 .6rem">
+    Costo S/. ${parseFloat(s.costo).toFixed(2)} ·
+    <b style="color:${colorMargen(m.pct)}">Margen S/. ${m.monto.toFixed(2)}${m.pct != null ? ' (' + m.pct.toFixed(1) + '%)' : ''}</b></p>`;
+}
+
 function prepararModal(esEdicion) {
   const ex = tabActual === 'examenes';
   document.getElementById('svc-cat').innerHTML = opcionesCategoria(tabActual);
@@ -319,6 +372,9 @@ function abrirNuevo() {
   document.getElementById('svc-nombre').value = '';
   document.getElementById('svc-cat').value    = tabActual === 'examenes' ? 'laboratorio' : 'consulta';
   document.getElementById('svc-precio').value = '';
+  document.getElementById('svc-costo').value  = '';
+  document.getElementById('svc-costo-wrap').style.display = verCostos ? '' : 'none';
+  pintarMargenModal();
   document.getElementById('svc-desc').value   = '';
   document.getElementById('svc-activo-wrap').style.display = 'none';
   openModal('modal-svc');
@@ -335,6 +391,9 @@ async function abrirEditar(id) {
     document.getElementById('svc-nombre').value   = svc.nombre      || '';
     document.getElementById('svc-cat').value      = svc.categoria   || (tabActual === 'examenes' ? 'laboratorio' : 'consulta');
     document.getElementById('svc-precio').value   = svc.precio      || '';
+    document.getElementById('svc-costo').value    = parseFloat(svc.costo) > 0 ? svc.costo : '';
+    document.getElementById('svc-costo-wrap').style.display = verCostos ? '' : 'none';
+    pintarMargenModal();
     document.getElementById('svc-desc').value     = svc.descripcion || '';
     document.getElementById('svc-activo').checked = !!svc.activo;
   }
@@ -347,11 +406,15 @@ async function guardarServicio() {
 
   if (!nombre)    { toast('El nombre es obligatorio.','warning'); return; }
   if (isNaN(precio) || precio < 0) { toast('Ingresa un precio válido.','warning'); return; }
+  const costoTxt = document.getElementById('svc-costo').value.trim();
+  const costo = costoTxt === '' ? 0 : parseFloat(costoTxt);
+  if (verCostos && (isNaN(costo) || costo < 0)) { toast('Ingresa un costo válido (0 o más).','warning'); return; }
 
   const body = {
     nombre,
     categoria  : document.getElementById('svc-cat').value,
     precio,
+    ...(verCostos ? { costo } : {}),
     descripcion: document.getElementById('svc-desc').value.trim() || null,
     activo     : id ? document.getElementById('svc-activo').checked : true,
   };

@@ -35,7 +35,7 @@ router.put('/', requirePermiso('configuracion.editar'), auditMiddleware('configu
       igv_porcentaje, serie_boleta, serie_factura, pie_documento,
       // ── Proformas (opcionales) ──
       serie_proforma, proforma_validez_dias, proforma_condiciones,
-      gastos_afectan_caja,
+      gastos_afectan_caja, ocultar_terminados,
     } = req.body;
 
     if (proforma_validez_dias !== undefined && proforma_validez_dias !== null && proforma_validez_dias !== '') {
@@ -114,6 +114,14 @@ router.put('/', requirePermiso('configuracion.editar'), auditMiddleware('configu
         await req.db.query('UPDATE empresa_config SET gastos_afectan_caja=?', [gastos_afectan_caja ? 1 : 0]);
       } catch (e) {
         if (e.code !== 'ER_BAD_FIELD_ERROR') throw e;   // clínica aún sin migración v22
+      }
+    }
+
+    if (ocultar_terminados !== undefined) {
+      try {
+        await req.db.query('UPDATE empresa_config SET ocultar_terminados=?', [ocultar_terminados ? 1 : 0]);
+      } catch (e) {
+        if (e.code !== 'ER_BAD_FIELD_ERROR') throw e;   // clínica aún sin migración v33
       }
     }
 
