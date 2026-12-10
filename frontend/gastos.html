@@ -126,7 +126,7 @@
       <table class="vtable vtable-stack">
         <thead><tr>
           <th>Fecha</th><th>Tipo</th><th>Descripción</th><th>Método</th>
-          <th class="hidden xl:table-cell">Registrado por</th><th style="text-align:right">Monto</th><th></th>
+          <th>Registrado por</th><th style="text-align:right">Monto</th><th></th>
         </tr></thead>
         <tbody id="tbody"><tr><td colspan="7"><div class="vempty"><div class="vspinner"></div></div></td></tr></tbody>
       </table>
@@ -386,7 +386,7 @@ function renderTabla() {
         ${g.sede_nombre && !getSedeActiva() ? `<p style="font-size:.66rem;color:var(--ink-faint)">🏥 ${esc(g.sede_nombre)}</p>` : ''}
       </td>
       <td><span class="met-chip ${g.metodo_pago === 'efectivo' ? 'efectivo' : 'digital'}">${METODOS[g.metodo_pago]?.icon || ''} ${METODOS[g.metodo_pago]?.label || esc(g.metodo_pago)}</span></td>
-      <td class="hidden xl:table-cell" style="font-size:.76rem;color:var(--ink-soft)">${esc(g.registrado_por)}</td>
+      <td style="font-size:.76rem;color:var(--ink-soft);white-space:nowrap">👤 ${esc(g.registrado_por)}</td>
       <td style="text-align:right;white-space:nowrap"><span class="g-monto" style="font-weight:800;color:#be123c">${_sim} ${m2(g.monto)}</span></td>
       <td>${acciones}</td>
     </tr>`;
