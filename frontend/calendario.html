@@ -911,7 +911,7 @@ function verCita(c) {
     foot += '<button onclick="eliminarCitaCal('+c.id+')" class="vbtn vbtn-danger-ghost" style="margin-right:auto">🗑️ Eliminar</button>';
   }
   foot += '<button onclick="closeModal(\'modal-ver-cita\')" class="vbtn vbtn-ghost">Cerrar</button>';
-  if (puedAtender) {
+  if (puedAtender && puedeAtenderTipo(c.tipo_cita || 'medica')) {
     _citaAtender = c;  // guardar antes de generar el HTML
     foot += '<button onclick="closeModal(\'modal-ver-cita\');abrirAtenderCal()" '+
       'class="vbtn vbtn-primary">'+tipo.icon+' Atender</button>';
@@ -1038,7 +1038,6 @@ function abrirNuevaCita(fecha, hora) {
 function cerrarModalNcita() { closeModal('modal-ncita'); _ncPropSel=null; _ncMascSel=null; }
 
 function selTipoNC(tipo) {
-  if (esGroomerSistema()) tipo = 'estetica'; // el groomer solo agenda estética
   document.getElementById('nc-tipo').value = tipo;
   Object.keys(TIPOS).forEach(t => {
     var btn = document.getElementById('nc-tipo-'+t);

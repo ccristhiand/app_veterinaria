@@ -426,7 +426,6 @@ function quitarFila(id) {
 
 // ── Selector de tipo de cita ──────────────────────────────────────
 function selTipo(tipo) {
-  if (esGroomerSistema()) tipo = 'estetica'; // el groomer solo agenda estética
   _tipoCitaSel = tipo;
   document.getElementById('c-tipo').value = tipo;
   Object.keys(TIPOS_CITA).forEach(t => {
@@ -556,7 +555,7 @@ function rowHTML(c) {
     '<td class="estado-cell">'+badgeEstado(c.estado)+'</td>' +
     '<td>' +
       '<div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-start">' +
-        (puedAtender ?
+        (puedAtender && puedeAtenderTipo(tipo) ?
           '<button onclick="abrirAtender('+c.id+',\''+esc(c.mascota_nombre)+'\',\''+esc(c.propietario_nombre||'')+'\',\''+esc(c.motivo)+'\',\''+esc(c.fecha_hora)+'\','+c.mascota_id+',\''+tipo+'\')" '+
           'style="display:inline-flex;align-items:center;gap:.35rem;'+
           'background:linear-gradient(135deg,var(--green-500),var(--green-600));color:#fff;'+

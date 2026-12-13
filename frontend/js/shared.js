@@ -837,6 +837,16 @@ function permite(lista, rolesLegado) {
   return puedeAlguno(lista);
 }
 
+/**
+ * ¿Puede atender una cita de este tipo? Estética se atiende en su pestaña; las médicas,
+ * vacunas y desparasitaciones necesitan la historia clínica (p. ej. un Groomer puede
+ * agendarlas, pero no atenderlas).
+ */
+function puedeAtenderTipo(tipo) {
+  if (tipo === 'estetica') return permite('estetica.ver|historia.ver', ['admin','veterinario','recepcionista','veterinario_recepcionista','groomer']);
+  return permite('historia.ver', ['admin','veterinario','recepcionista','veterinario_recepcionista']);
+}
+
 /** ¿Tiene el rol Groomer DEL SISTEMA? (los roles propios valen solo por sus permisos) */
 function esGroomerSistema() {
   const p = permisosActuales();
