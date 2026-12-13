@@ -15,26 +15,30 @@ router.get('/', async (req, res, next) => {
     const limitN  = Math.min(parseInt(limit) || 20, 100);
     const offsetN = (Math.max(parseInt(page) || 1, 1) - 1) * limitN;
     const q = `%${search}%`;
+    // También por teléfono del propietario: "987 654 321", "987-654-321" o "+51987654321"
+    const digitos = String(search).replace(/\D/g, '');
+    const where = `WHERE m.nombre LIKE ? OR m.raza LIKE ? OR m.microchip LIKE ?
+          OR p.nombre LIKE ? OR p.apellido LIKE ? OR p.dni LIKE ? OR p.telefono LIKE ?` +
+      (digitos.length >= 3 ? ` OR REPLACE(REPLACE(REPLACE(p.telefono, ' ', ''), '-', ''), '+', '') LIKE ?` : '');
+    const params = [q, q, q, q, q, q, q, ...(digitos.length >= 3 ? [`%${digitos}%`] : [])];
 
     const rows = await req.db.query(
       `SELECT m.*, CONCAT(p.nombre,' ',p.apellido) AS propietario_nombre,
               p.telefono, p.dni AS propietario_dni
        FROM mascotas m
        JOIN propietarios p ON p.id = m.propietario_id
-       WHERE m.nombre LIKE ? OR m.raza LIKE ? OR m.microchip LIKE ?
-          OR p.nombre LIKE ? OR p.apellido LIKE ? OR p.dni LIKE ?
+       ${where}
        ORDER BY m.nombre
        LIMIT ${limitN} OFFSET ${offsetN}`,
-      [q, q, q, q, q, q]
+      params
     );
 
     const [{ total }] = await req.db.query(
       `SELECT COUNT(*) AS total
        FROM mascotas m
        JOIN propietarios p ON p.id = m.propietario_id
-       WHERE m.nombre LIKE ? OR m.raza LIKE ? OR m.microchip LIKE ?
-          OR p.nombre LIKE ? OR p.apellido LIKE ? OR p.dni LIKE ?`,
-      [q, q, q, q, q, q]
+       ${where}`,
+      params
     );
 
     return res.json({ success: true, data: rows, total, page: parseInt(page), limit: limitN });
