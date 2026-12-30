@@ -164,7 +164,7 @@ async function buscarMascotaH() {
       btn.innerHTML =
         '<span style="width:44px;height:44px;border-radius:.9rem;background:linear-gradient(135deg,var(--green-50),#e0f2fe);display:flex;align-items:center;justify-content:center;font-size:1.6rem;overflow:hidden;flex-shrink:0">' + mascotaFotoHTML(m) + '</span>' +
         '<div style="flex:1;min-width:0">' +
-          '<p style="font-weight:700;font-size:.88rem">' + esc(m.nombre) + '</p>' +
+          '<p style="font-weight:700;font-size:.88rem">' + esc(m.nombre) + ' ' + chipFallecida(m) + '</p>' +
           '<p style="font-size:.7rem;color:var(--ink-faint)">' + esc(m.especie) + ' - ' + esc(m.raza || 'Sin raza') + '</p>' +
           '<p style="font-size:.7rem;color:var(--ink-soft);margin-top:.1rem">Prop: ' + esc(m.propietario_nombre || '') + '</p>' +
         '</div>' +
@@ -187,7 +187,7 @@ async function buscarPropH() {
     if (!res) return;
     const rows = (await res.json()).data||[];
     cont.innerHTML = rows.length ? rows.map(p=>`
-      <button onclick="selPropH(${p.id},'${esc(p.nombre)} ${esc(p.apellido)}')"
+      <button onclick="selPropH(${p.id},${jsArg((p.nombre||'')+' '+(p.apellido||''))})"
         style="display:flex;align-items:center;gap:.75rem;padding:.75rem .9rem;background:#fff;border:1px solid var(--line);border-radius:.85rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s"
         onmouseover="this.style.borderColor='var(--green-500)';this.style.background='var(--green-50)'"
         onmouseout="this.style.borderColor='var(--line)';this.style.background='#fff'">
@@ -219,7 +219,7 @@ async function selPropH(propId, propNombre) {
             onmouseover="this.style.borderColor='var(--green-500)';this.style.background='var(--green-50)'"
             onmouseout="this.style.borderColor='var(--line)';this.style.background='#fff'">
             <span style="width:44px;height:44px;border-radius:.9rem;background:linear-gradient(135deg,var(--green-50),#e0f2fe);display:flex;align-items:center;justify-content:center;font-size:1.6rem;overflow:hidden;flex-shrink:0">${mascotaFotoHTML(m)}</span>
-            <div style="flex:1"><p style="font-weight:700;font-size:.88rem">${esc(m.nombre)}</p><p style="font-size:.7rem;color:var(--ink-faint)">${esc(m.especie)} · ${esc(m.raza||'Sin raza')} · ${esc(m.sexo)}</p></div>
+            <div style="flex:1"><p style="font-weight:700;font-size:.88rem">${esc(m.nombre)} ${chipFallecida(m)}</p><p style="font-size:.7rem;color:var(--ink-faint)">${esc(m.especie)} · ${esc(m.raza||'Sin raza')} · ${esc(m.sexo)}</p></div>
             ${m.alertas_medicas?'<span style="font-size:.62rem;background:#fff1f2;color:#be123c;padding:.2rem .5rem;border-radius:999px;font-weight:700;border:1px solid #fecdd3;white-space:nowrap">⚠️ Alerta</span>':''}
           </button>`).join('')
       : '<div style="font-size:.8rem;color:var(--ink-faint);text-align:center;padding:1rem">Sin mascotas. <a href="mascotas.html" style="color:var(--green-600);font-weight:600">Registrar</a></div>';
@@ -264,7 +264,15 @@ async function cargarHistoria(id) {
     document.getElementById('h-info').textContent    = m.especie+' · '+(m.raza||'Sin raza')+' · '+m.sexo+(m.peso_kg?' · '+m.peso_kg+' kg':'');
     const propEl = document.getElementById('h-propietario');
     if (propEl&&m.propietario_nombre) propEl.textContent='👤 '+m.propietario_nombre;
-    if (m.alertas_medicas) { const al=document.getElementById('h-alerta'); al.style.display='block'; al.innerHTML='⚠️ '+esc(m.alertas_medicas); }
+    const al = document.getElementById('h-alerta');
+    al.style.display = m.alertas_medicas ? 'block' : 'none';   // también se oculta al pasar a otra mascota
+    al.innerHTML     = m.alertas_medicas ? '⚠️ '+esc(m.alertas_medicas) : '';
+    const fa = document.getElementById('h-fallecida');
+    if (fa) {
+      const muerta = m.estado === 'fallecida';
+      fa.style.display = muerta ? 'block' : 'none';
+      fa.textContent   = muerta ? '🕊️ Fallecida'+(m.fecha_fallecimiento?' el '+fDate(m.fecha_fallecimiento):'')+(m.causa_fallecimiento?' — '+m.causa_fallecimiento:'')+'. Las vacunas, desparasitaciones y baños solo se registran hasta esa fecha.' : '';
+    }
     // Precargar info en modal de vacuna
     document.getElementById('vac-mascota-icon').textContent   = badgeEspecie(m.especie);
     document.getElementById('vac-mascota-nombre').textContent = m.nombre;
@@ -561,7 +569,7 @@ function renderTimeline(consultas) {
           </div>
         </div>
         <div style="margin-top:.9rem;padding-top:.7rem;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap">
-          <div style="display:flex;align-items:center;gap:.75rem">
+          <div style="display:flex;align-items:center;gap:.4rem .75rem;flex-wrap:wrap">
             <p style="font-size:.68rem;color:var(--ink-faint)">👆 Click para ver detalle</p>
             <button onclick="event.stopPropagation();abrirEditarConsulta(${c.id})"
               style="font-size:.68rem;color:var(--sky);background:none;border:none;
@@ -575,6 +583,10 @@ function renderTimeline(consultas) {
               style="font-size:.68rem;color:#1d4ed8;background:none;border:none;
               cursor:pointer;font-family:inherit;font-weight:600;padding:0"
               title="Exámenes de la atención">🧪 Exámenes</button>
+            <button onclick="event.stopPropagation();abrirInformeMedico(${c.id})"
+              style="font-size:.68rem;color:#0f766e;background:none;border:none;
+              cursor:pointer;font-family:inherit;font-weight:600;padding:0"
+              title="Informe médico en PDF">📋 Informe médico</button>
             <button onclick="event.stopPropagation();eliminarConsultaDirecto(${c.id})"
               style="font-size:.68rem;color:#e11d48;background:none;border:none;
               cursor:pointer;font-family:inherit;font-weight:600;padding:0"
@@ -1176,6 +1188,8 @@ function renderFotosEdit(fotos, esteticaId) {
 }
 
 async function eliminarFotoEdit(fotoId, wrapper) {
+  const ok = await vconfirm({ titulo:'¿Eliminar esta foto?', mensaje:'Se borra ahora mismo, aunque no guardes los demás cambios. No se puede deshacer.', labelOk:'🗑️ Eliminar', tipo:'danger' });
+  if (!ok) return;
   try {
     var res = await api('/estetica/fotos/' + fotoId, { method: 'DELETE' });
     if (res?.ok) { wrapper.remove(); toast('Foto eliminada.', 'success'); }
@@ -1288,6 +1302,8 @@ function sec(label,val,color,bold) { if (!val) return ''; return '<div style="ma
 async function buscarInventarioServer(q, cats) {
   try {
     var catParam = cats && cats.length === 1 ? '&categoria=' + cats[0] : '';
+    // Vacunas: solo las que tienen stock (en recetas sí salen todas: el cliente puede comprar fuera)
+    if (catParam && cats[0] === 'vacuna') catParam += '&existencias=con';
     var res = await api('/inventario?limit=20&search=' + encodeURIComponent(q) + catParam);
     if (!res || !res.ok) return [];
     return (await res.json()).data || [];
@@ -1313,6 +1329,8 @@ function attachAutocomplete(input, cats, onSelect) {
     if (list) { list.remove(); list = null; }
   }
 
+  const soloVacunas = cats && cats.length === 1 && cats[0] === 'vacuna';
+
   function mostrarLista(filtrados) {
     if (list) { list.remove(); list = null; }
 
@@ -1322,7 +1340,7 @@ function attachAutocomplete(input, cats, onSelect) {
     if (!filtrados.length) {
       const li = document.createElement('li');
       li.className = 'ac-empty';
-      li.textContent = 'Sin coincidencias — puedes escribir manualmente';
+      li.textContent = (soloVacunas ? 'Sin vacunas con stock' : 'Sin coincidencias') + ' — puedes escribir manualmente';
       list.appendChild(li);
     } else {
       filtrados.forEach(function(item) {
@@ -1932,7 +1950,7 @@ async function imprimirReceta() {
   let edad = '';
   if (c.fecha_nacimiento) {
     const diff = Math.floor((new Date() - new Date(c.fecha_nacimiento)) / (1000*60*60*24*365));
-    edad = diff < 1 ? 'Menos de 1 año' : diff + ' año(s)';
+    if (diff >= 0 && diff <= 100) edad = diff < 1 ? 'Menos de 1 año' : diff + ' año(s)';   // si no, el año está mal escrito
   }
 
   const recetasHtml = c.recetas.map((r, i) => {

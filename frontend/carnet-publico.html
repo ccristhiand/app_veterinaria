@@ -195,7 +195,7 @@
         document.getElementById('especie-icon').textContent   = icons[m.especie] || '🐾';
         if (m.foto_updated_at) cargarFotoMascotaCarnet(m.foto_updated_at);
         document.getElementById('mascota-nombre').textContent = m.mascota_nombre;
-        document.getElementById('mascota-sub').textContent    = [m.especie, m.raza, m.sexo].filter(Boolean).join(' · ');
+        document.getElementById('mascota-sub').textContent    = [m.especie, m.raza, m.sexo, m.mascota_estado === 'fallecida' ? 'Fallecida' : ''].filter(Boolean).join(' · ');
 
         // Datos básicos
         document.getElementById('info-propietario').textContent = m.propietario || '—';

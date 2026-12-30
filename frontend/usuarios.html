@@ -141,6 +141,12 @@
           </select>
         </div>
 
+        <div>
+          <label class="vlabel">N.° de colegiatura (CMVP)</label>
+          <input id="u-colegiatura" type="text" class="vinput" maxlength="30" placeholder="Solo médicos"/>
+          <p style="font-size:.65rem;color:var(--ink-faint);margin-top:.25rem">Sale en la firma del informe médico.</p>
+        </div>
+
         <!-- Sedes del usuario -->
         <div class="sm:col-span-2" id="u-sedes-wrap">
           <label class="vlabel">Sedes con acceso *</label>
@@ -436,7 +442,7 @@ async function cargar() {
               : '') +
             (!esSelf && puedeEditarUsuario(u, 'toggle')
               ? '<span style="color:var(--line)">·</span>' +
-                '<button class="vlink" onclick="toggleUsuario(' + u.id + ',\'' + esc(u.nombre) + '\',' + u.activo + ')" ' +
+                '<button class="vlink" onclick="toggleUsuario(' + u.id + ','+jsArg(u.nombre)+',' + u.activo + ')" ' +
                   'style="font-size:.75rem;color:' + (u.activo ? '#e11d48' : '#15803d') + '">' +
                   (u.activo ? '🚫 Desactivar' : '✅ Activar') +
                 '</button>'
@@ -472,6 +478,7 @@ function abrirModalNuevo() {
   document.getElementById('u-nombre').value   = '';
   document.getElementById('u-email').value    = '';
   document.getElementById('u-password').value = '';
+  document.getElementById('u-colegiatura').value = '';
   document.getElementById('u-rol').value      = valorRol(null, 'recepcionista');
   document.getElementById('pass-label').textContent   = 'Password * (mín. 8 caracteres)';
   document.getElementById('pass-hint').style.display  = 'none';
@@ -490,6 +497,7 @@ async function abrirModalEditar(id) {
   document.getElementById('btn-guardar').textContent  = '💾 Guardar Cambios';
   document.getElementById('u-id').value       = id;
   document.getElementById('u-password').value = '';
+  document.getElementById('u-colegiatura').value = '';
   document.getElementById('pass-label').textContent  = 'Nuevo password (opcional)';
   document.getElementById('pass-hint').style.display = 'block';
   openModal('modal-usuario');
@@ -500,6 +508,7 @@ async function abrirModalEditar(id) {
     var u = (await res.json()).data;
     document.getElementById('u-nombre').value = u.nombre || '';
     document.getElementById('u-email').value  = u.email  || '';
+    document.getElementById('u-colegiatura').value = u.colegiatura || '';
     document.getElementById('u-rol').value    = valorRol(u.rol_id, u.rol || 'recepcionista');
     var _ids = u.sede_ids && u.sede_ids.length ? u.sede_ids : (u.sede_id ? [u.sede_id] : []);
     pintarSedesUsuario(_ids, u.sede_id || _ids[0] || null);
@@ -524,7 +533,7 @@ async function guardarUsuario() {
   if (!esEdicion && !password) { toast('El password es obligatorio.', 'warning'); return; }
   if (password && password.length < 8) { toast('El password debe tener al menos 8 caracteres.', 'warning'); return; }
 
-  var body = { nombre, email, sede_id, sede_ids };
+  var body = { nombre, email, sede_id, sede_ids, colegiatura: document.getElementById('u-colegiatura').value.trim() };
   if (rf.rol_id) body.rol_id = rf.rol_id; else body.rol = rf.rol;
   if (password) body.password = password;
 

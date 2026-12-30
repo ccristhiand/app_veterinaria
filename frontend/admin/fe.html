@@ -401,6 +401,7 @@
   async function toggleActivarFE() {
     const activo   = _feActualConfig?.sunat_activo;
     const endpoint = activo ? 'desactivar' : 'activar';
+    if (!confirm(activo ? '¿Desactivar la facturación electrónica? La clínica no podrá emitir comprobantes a SUNAT.' : '¿Activar la facturación electrónica de esta clínica?')) return;
     const res  = await adminFetch(`/fe/${_tenantActual}/${endpoint}`, { method:'POST' });
     const data = await res.json();
     if (!res?.ok) { toast(data.message || 'Error.','error'); return; }

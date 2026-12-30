@@ -15,6 +15,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 
 const { filtroSede } = require('../services/sede.service');
+const { conEstado } = require('../services/mascota.service');
 
 const router = Router();
 router.use(authenticate);
@@ -94,6 +95,9 @@ const variacion = (act, ant) => (ant > 0 ? +(((act - ant) / ant) * 100).toFixed(
 const VACUNA_PENDIENTE = `NOT EXISTS (
   SELECT 1 FROM vacunas v2
   WHERE v2.mascota_id = v.mascota_id AND v2.nombre = v.nombre AND v2.fecha_aplicacion > v.fecha_aplicacion)`;
+// Igual, sin las mascotas fallecidas (v34)
+const vacunaPendiente = async req => VACUNA_PENDIENTE + ((await conEstado(req))
+  ? ` AND NOT EXISTS (SELECT 1 FROM mascotas mf WHERE mf.id = v.mascota_id AND mf.estado = 'fallecida')` : '');
 
 // ── GET /api/v1/reportes/sedes — listado de sedes para el selector ─
 router.get('/sedes', async (req, res, next) => {
@@ -179,7 +183,7 @@ router.get('/resumen', requirePermiso('reportes.ver'), async (req, res, next) =>
       `SELECT COALESCE(SUM(v.proxima_dosis BETWEEN ? AND ?),0) AS proximas_7,
               COALESCE(SUM(v.proxima_dosis BETWEEN ? AND ?),0) AS vencidas_30
        FROM vacunas v
-       WHERE v.proxima_dosis BETWEEN ? AND ? AND ${VACUNA_PENDIENTE}`,
+       WHERE v.proxima_dosis BETWEEN ? AND ? AND ${await vacunaPendiente(req)}`,
       [hoy, sumarDias(hoy, 7), sumarDias(hoy, -30), sumarDias(hoy, -1), sumarDias(hoy, -30), sumarDias(hoy, 7)]
     );
     const [cob] = await req.db.query(
@@ -682,6 +686,7 @@ router.get('/vacunas', requirePermiso('reportes.ver'), async (req, res, next) =>
   try {
     const { d, h, hoy } = periodo(req);
     const en30 = sumarDias(hoy, 30);
+    const pendiente = await vacunaPendiente(req);
 
     const [aplicadas] = await req.db.query(
       'SELECT COUNT(*) AS total_aplicadas FROM vacunas WHERE fecha_aplicacion BETWEEN ? AND ?', [d, h]
@@ -692,7 +697,7 @@ router.get('/vacunas', requirePermiso('reportes.ver'), async (req, res, next) =>
        FROM vacunas v
        WHERE v.proxima_dosis IS NOT NULL AND v.proxima_dosis <= ?
          AND v.proxima_dosis >= DATE_SUB(?, INTERVAL 12 MONTH)
-         AND ${VACUNA_PENDIENTE}`,
+         AND ${pendiente}`,
       [hoy, hoy, en30, en30, hoy]
     );
     const resumen = { total_aplicadas: +aplicadas.total_aplicadas || 0, vencidas: +pend.vencidas || 0, proximas_30dias: +pend.proximas_30dias || 0 };
@@ -710,7 +715,7 @@ router.get('/vacunas', requirePermiso('reportes.ver'), async (req, res, next) =>
        FROM vacunas v
        JOIN mascotas m ON m.id = v.mascota_id
        JOIN propietarios p ON p.id = m.propietario_id
-       WHERE ${cond} AND ${VACUNA_PENDIENTE}
+       WHERE ${cond} AND ${pendiente}
        ORDER BY v.proxima_dosis ${orden} LIMIT 100`, params
     );
     const proximasVencer = await listado('v.proxima_dosis BETWEEN ? AND ?', 'ASC', [hoy, en30]);

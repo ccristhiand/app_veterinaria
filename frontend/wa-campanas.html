@@ -222,7 +222,7 @@ async function cargar() {
       if (['borrador','pausada'].includes(c.estado)) acciones.push(`<button class="vlink" onclick="accionCampana(${c.id},'iniciar')" style="font-size:.72rem;color:#15803d;font-weight:700">▶️ Iniciar</button>`);
       if (c.estado === 'enviando') acciones.push(`<button class="vlink" onclick="accionCampana(${c.id},'pausar')" style="font-size:.72rem;color:#b45309;font-weight:700">⏸️ Pausar</button>`);
       if (['borrador','programada','enviando','pausada'].includes(c.estado)) acciones.push(`<button class="vlink" onclick="pedirCancelar(${c.id})" style="font-size:.72rem;color:#be123c">🚫 Cancelar</button>`);
-      acciones.push(`<button class="vlink" onclick="verProgreso(${c.id},'${esc(c.nombre)}')" style="font-size:.72rem;color:var(--sky)">📊 Progreso</button>`);
+      acciones.push(`<button class="vlink" onclick="verProgreso(${c.id},${jsArg(c.nombre)})" style="font-size:.72rem;color:var(--sky)">📊 Progreso</button>`);
       return `<tr>
         <td>
           <p style="font-weight:700;font-size:.85rem">${esc(c.nombre)}</p>
@@ -265,6 +265,7 @@ async function confirmarCancelar() {
 }
 
 async function accionCampana(id, accion) {
+  if (accion === 'iniciar' && !(await vconfirm({ titulo:'¿Iniciar el envío?', mensaje:'Se empezarán a enviar mensajes de WhatsApp a los clientes de esta campaña.', labelOk:'▶️ Iniciar envío' }))) return;
   try {
     const res = await api(`/wa/campanas/${id}/${accion}`, { method: 'POST' });
     const d   = await res.json();

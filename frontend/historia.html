@@ -110,6 +110,7 @@
         <p style="font-size:.8rem;color:var(--ink-soft);margin-top:.15rem" id="h-info">—</p>
         <span style="font-size:.72rem;background:#f5f3ff;color:#6d28d9;padding:.2rem .6rem;border-radius:999px;border:1px solid #ddd6fe;font-weight:600;margin-top:.4rem;display:inline-block" id="h-propietario"></span>
         <div id="h-alerta" style="display:none;margin-top:.6rem;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;font-size:.72rem;font-weight:600;padding:.4rem .85rem;border-radius:.7rem"></div>
+        <div id="h-fallecida" style="display:none;margin-top:.6rem;background:#f1f5f9;color:#475569;border:1px solid #cbd5e1;font-size:.72rem;font-weight:600;padding:.4rem .85rem;border-radius:.7rem"></div>
       </div>
       <div class="h-acciones" style="display:flex;flex-direction:column;gap:.5rem;align-items:flex-end">
         <button id="h-btn-consulta" onclick="openModal('modal-consulta')" class="vbtn vbtn-primary">➕ Nueva Consulta</button>
@@ -618,7 +619,7 @@
     <div class="vmodal-body" id="ver-body"></div>
     <div class="vmodal-foot" style="justify-content:space-between">
       <button onclick="closeModal('modal-ver')" class="vbtn vbtn-ghost">Cerrar</button>
-      <div style="display:flex;gap:.5rem">
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;justify-content:flex-end">
         <button id="ver-btn-imprimir" onclick="imprimirReceta()" class="vbtn vbtn-ghost"
           style="display:none;padding:.55rem 1.1rem">
           🖨️ Imprimir receta
@@ -626,6 +627,9 @@
         <button id="ver-btn-proforma" onclick="generarProformaDesdeConsulta()" class="vbtn vbtn-ghost"
           style="display:none;padding:.55rem 1.1rem">
           📝 Generar proforma
+        </button>
+        <button onclick="abrirInformeMedico(_verConsultaId)" class="vbtn vbtn-ghost" style="padding:.55rem 1.1rem">
+          📋 Informe médico
         </button>
         <button id="ver-btn-editar" onclick="verAEditar()" class="vbtn vbtn-primary" style="padding:.55rem 1.1rem">
           ✏️ Editar
@@ -641,7 +645,8 @@
 
 <script src="js/examenes.js"></script>
 <script src="js/cita-proxima.js?v=20261205"></script>
-<script src="js/historia.js?v=20261205"></script>
+<script src="js/historia.js?v=20261230"></script>
+<script src="js/informe-medico.js?v=20261230"></script>
 <script src="js/historia-historico.js"></script>
 
 <!-- Modal Seguimiento -->

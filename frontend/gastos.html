@@ -549,6 +549,12 @@ async function guardarTipo(id) {
 }
 
 async function toggleTipo(id, activo) {
+  const ok = await vconfirm({
+    titulo : activo ? '¿Activar tipo de gasto?' : '¿Desactivar tipo de gasto?',
+    mensaje: activo ? 'Volverá a aparecer al registrar gastos.' : 'Dejará de aparecer al registrar gastos. Los gastos ya registrados se conservan.',
+    labelOk: activo ? 'Activar' : 'Desactivar', tipo: activo ? 'success' : 'warning',
+  });
+  if (!ok) return;
   const res = await api(`/gastos/categorias/${id}`, { method:'PUT', body:{ activo } });
   if (!res) return;
   if (!res.ok) { toast((await res.json()).message || 'Error.', 'danger'); return; }

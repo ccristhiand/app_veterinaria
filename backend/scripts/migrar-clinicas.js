@@ -15,6 +15,7 @@
  *   node scripts/migrar-clinicas.js v22 v23 --ejecutar  → varias migraciones, en ese orden
  *   node scripts/migrar-clinicas.js v23 --ejecutar --solo mascotilandia,otraclinica
  *   node scripts/migrar-clinicas.js v23 --ejecutar --solo-activas
+ *   node scripts/migrar-clinicas.js v23 --ejecutar --excepto clinicavieja    → todas menos esas
  *
  * La migración se indica por versión (v23) o por ruta al .sql.
  * La línea "USE ...;" del archivo se ignora: cada clínica se migra en su propia base.
@@ -31,13 +32,15 @@ const DIR_MIGRACIONES = path.join(__dirname, '..', 'sql', 'migraciones');
 
 // ── Argumentos ────────────────────────────────────────────────────
 function leerArgs(argv) {
-  const args = { migraciones: [], ejecutar: false, solo: null, soloActivas: false };
+  const args = { migraciones: [], ejecutar: false, solo: null, excepto: [], soloActivas: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--ejecutar')          args.ejecutar = true;
     else if (a === '--solo-activas') args.soloActivas = true;
     else if (a === '--solo')         args.solo = String(argv[++i] || '').split(',').map(s => s.trim()).filter(Boolean);
     else if (a.startsWith('--solo=')) args.solo = a.slice(7).split(',').map(s => s.trim()).filter(Boolean);
+    else if (a === '--excepto')      args.excepto = String(argv[++i] || '').split(',').map(s => s.trim()).filter(Boolean);
+    else if (a.startsWith('--excepto=')) args.excepto = a.slice(10).split(',').map(s => s.trim()).filter(Boolean);
     else if (a.startsWith('--'))     throw new Error(`Opción desconocida: ${a}`);
     else                             args.migraciones.push(a);
   }
@@ -153,6 +156,11 @@ async function main() {
     const faltan = args.solo.filter(s => !tenants.some(t => t.slug === s || t.db_name === s));
     if (faltan.length) throw new Error(`No existen estas clínicas: ${faltan.join(', ')}`);
     tenants = tenants.filter(t => args.solo.includes(t.slug) || args.solo.includes(t.db_name));
+  }
+  if (args.excepto.length) {
+    const fuera = tenants.filter(t => args.excepto.includes(t.slug) || args.excepto.includes(t.db_name));
+    tenants = tenants.filter(t => !fuera.includes(t));
+    console.log(`\n⏭️  Se omiten: ${fuera.map(t => t.slug).join(', ') || 'ninguna (no existe ' + args.excepto.join(', ') + ')'}`);
   }
   if (!tenants.length) { console.log('\nNo hay clínicas para migrar.'); return 0; }
 

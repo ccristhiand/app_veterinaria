@@ -556,7 +556,7 @@ function rowHTML(c) {
     '<td>' +
       '<div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-start">' +
         (puedAtender && puedeAtenderTipo(tipo) ?
-          '<button onclick="abrirAtender('+c.id+',\''+esc(c.mascota_nombre)+'\',\''+esc(c.propietario_nombre||'')+'\',\''+esc(c.motivo)+'\',\''+esc(c.fecha_hora)+'\','+c.mascota_id+',\''+tipo+'\')" '+
+          '<button onclick="abrirAtender('+c.id+','+jsArg(c.mascota_nombre)+','+jsArg(c.propietario_nombre||'')+','+jsArg(c.motivo)+','+jsArg(c.fecha_hora)+','+c.mascota_id+',\''+tipo+'\')" '+
           'style="display:inline-flex;align-items:center;gap:.35rem;'+
           'background:linear-gradient(135deg,var(--green-500),var(--green-600));color:#fff;'+
           'border:none;padding:.35rem .8rem;border-radius:.65rem;'+
@@ -609,7 +609,7 @@ async function buscarProp() {
   try {
     var [resProp, resMasc] = await Promise.all([
       api('/propietarios?search='+encodeURIComponent(q)+'&limit=6'),
-      api('/mascotas?search='+encodeURIComponent(q)+'&limit=4'),
+      api('/mascotas?search='+encodeURIComponent(q)+'&limit=4&estado=activa'),
     ]);
     var propRows = resProp ? (await resProp.json()).data || [] : [];
     var mascRows = resMasc ? (await resMasc.json()).data || [] : [];
@@ -623,7 +623,7 @@ async function buscarProp() {
     }
     var rows = [...propRows, ...propFromMasc];
     cont.innerHTML = rows.length ? rows.map(p =>
-      '<button onclick="seleccionarProp('+p.id+',\''+esc(p.nombre)+'\',\''+esc(p.apellido)+'\',\''+esc(p.dni||'')+'\',\''+esc(p.telefono)+'\')" '+
+      '<button onclick="seleccionarProp('+p.id+','+jsArg(p.nombre)+','+jsArg(p.apellido)+','+jsArg(p.dni||'')+','+jsArg(p.telefono)+')" '+
       'style="display:flex;align-items:center;gap:.75rem;padding:.7rem .9rem;'+
       'background:#fff;border:1px solid var(--line);border-radius:.85rem;'+
       'cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s" '+
@@ -652,12 +652,13 @@ async function seleccionarProp(id, nombre, apellido, dni, telefono) {
   try {
     var res      = await api('/propietarios/'+id);
     if (!res) return;
-    var mascotas = (await res.json()).data?.mascotas || [];
+    var todasMasc = (await res.json()).data?.mascotas || [];
+    var mascotas  = todasMasc.filter(function(m) { return m.estado !== 'fallecida'; });   // a una fallecida no se le agenda
     _mascotasCitaCache = {};
     mascotas.forEach(function(m) { _mascotasCitaCache[m.id] = m; });
     document.getElementById('mascotas-lista').innerHTML = mascotas.length
       ? mascotas.map(m =>
-          '<button onclick="seleccionarMascota('+m.id+',\''+esc(m.nombre)+'\',\''+esc(m.especie)+'\',\''+esc(m.raza||m.especie)+'\')" '+
+          '<button onclick="seleccionarMascota('+m.id+','+jsArg(m.nombre)+','+jsArg(m.especie)+','+jsArg(m.raza||m.especie)+')" '+
           'style="display:flex;align-items:center;gap:.75rem;padding:.7rem .9rem;background:#fff;border:1px solid var(--line);border-radius:.85rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s" '+
           'onmouseover="this.style.borderColor=\'var(--green-500)\';this.style.background=\'var(--green-50)\'" '+
           'onmouseout="this.style.borderColor=\'var(--line)\';this.style.background=\'#fff\'">' +
@@ -666,7 +667,7 @@ async function seleccionarProp(id, nombre, apellido, dni, telefono) {
             (m.alertas_medicas?'<span style="font-size:.62rem;background:#fff1f2;color:#be123c;padding:.2rem .5rem;border-radius:999px;font-weight:700;border:1px solid #fecdd3">⚠️ Alerta</span>':'') +
           '</button>'
         ).join('')
-      : '<div style="font-size:.78rem;color:var(--ink-faint);padding:.5rem;text-align:center">Este propietario no tiene mascotas. <a href="mascotas.html" style="color:var(--green-600);font-weight:600">Registrar mascota</a></div>';
+      : '<div style="font-size:.78rem;color:var(--ink-faint);padding:.5rem;text-align:center">'+(todasMasc.length?'Las mascotas registradas figuran como fallecidas.':'Este propietario no tiene mascotas.')+' <a href="mascotas.html" style="color:var(--green-600);font-weight:600">Registrar mascota</a></div>';
   } catch { document.getElementById('mascotas-lista').innerHTML = '<div style="font-size:.78rem;color:#e11d48">Error al cargar mascotas</div>'; }
 }
 
@@ -871,6 +872,7 @@ function abrirEstado(id, actual) {
 async function cambiarEstado() {
   var id     = document.getElementById('estado-id').value;
   var estado = document.getElementById('nuevo-estado').value;
+  if (estado === 'cancelada' && !(await vconfirm({ titulo:'¿Cancelar esta cita?', mensaje:'La cita quedará como <b>cancelada</b> y ya no se enviarán recordatorios.', labelOk:'Sí, cancelar cita', labelCancel:'Volver', tipo:'danger' }))) return;
   try {
     var res = await api('/citas/'+id+'/estado', { method:'PATCH', body:{ estado } });
     if (!res) return;

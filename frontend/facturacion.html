@@ -977,9 +977,9 @@ async function cargarFacturas() {
         '<td style="display:flex;gap:.3rem;flex-wrap:wrap">' +
           '<button class="vlink" onclick="verFactura('+f.id+')" style="font-size:.72rem">👁️ Ver</button>' +
           (f.estado==='pendiente'?'<button class="vlink" onclick="abrirPagar('+f.id+','+parseFloat(f.total)+','+(parseFloat(f.pagado)||0)+')" style="font-size:.72rem;color:#15803d">💳 '+(esParcial?'Cobrar saldo':'Cobrar')+'</button>':'') +
-          (f.estado!=='anulado' && f.sunat_estado==='0'?'<button class="vlink" onclick="emitirSUNAT('+f.id+',\''+esc(f.numero)+'\')" style="font-size:.72rem;color:#d97706">📤 SUNAT</button>':'') +
-          (f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',false)" style="font-size:.72rem;color:#be123c">🚫 Anular</button>':'') +
-          (f.sunat_estado==='0' && permite('facturacion.anular_fe',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+',\''+esc(f.numero)+'\',\''+esc(f.propietario_nombre)+'\','+parseFloat(f.total)+',true)" style="font-size:.72rem;color:#6d28d9">📋 N.Créd.</button>':'') +
+          (f.estado!=='anulado' && f.sunat_estado==='0'?'<button class="vlink" onclick="emitirSUNAT('+f.id+','+jsArg(f.numero)+')" style="font-size:.72rem;color:#d97706">📤 SUNAT</button>':'') +
+          (f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+','+jsArg(f.numero)+','+jsArg(f.propietario_nombre)+','+parseFloat(f.total)+',false)" style="font-size:.72rem;color:#be123c">🚫 Anular</button>':'') +
+          (f.sunat_estado==='0' && permite('facturacion.anular_fe',['admin'])?'<button class="vlink" onclick="abrirAnular('+f.id+','+jsArg(f.numero)+','+jsArg(f.propietario_nombre)+','+parseFloat(f.total)+',true)" style="font-size:.72rem;color:#6d28d9">📋 N.Créd.</button>':'') +
         '</td>' +
       '</tr>';
     }).join('');
@@ -1016,7 +1016,7 @@ async function cargarFacturas() {
           <div style="display:flex;gap:.4rem;flex-wrap:wrap;padding-top:.5rem;border-top:1px solid var(--line)">
             <button class="vbtn vbtn-ghost" onclick="verFactura(${f.id})" style="font-size:.75rem;padding:.38rem .75rem;flex:1">👁️ Ver</button>
             ${f.estado==='pendiente' ? `<button class="vbtn vbtn-primary" onclick="abrirPagar(${f.id},${parseFloat(f.total)},${parseFloat(f.pagado)||0})" style="font-size:.75rem;padding:.38rem .75rem;flex:1">💳 ${esParcial?'Cobrar saldo':'Cobrar'}</button>` : ''}
-            ${f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin']) ? `<button class="vbtn" onclick="abrirAnular(${f.id},'${esc(f.numero)}','${esc(f.propietario_nombre)}',${parseFloat(f.total)},false)" style="font-size:.75rem;padding:.38rem .75rem;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;flex:1">🚫 Anular</button>` : ''}
+            ${f.estado!=='anulado' && !f.sunat_estado && permite('facturacion.anular',['admin']) ? `<button class="vbtn" onclick="abrirAnular(${f.id},${jsArg(f.numero)},${jsArg(f.propietario_nombre)},${parseFloat(f.total)},false)" style="font-size:.75rem;padding:.38rem .75rem;background:#fff1f2;color:#be123c;border:1px solid #fecdd3;flex:1">🚫 Anular</button>` : ''}
           </div>
         </div>`;
       }).join('');
@@ -1099,7 +1099,7 @@ async function buscarPropFac() {
     var rows = (await res.json()).data || [];
     cont.innerHTML = rows.length
       ? rows.map(p =>
-          '<button onclick="selPropFac('+p.id+',\''+esc(p.nombre)+'\',\''+esc(p.apellido)+'\',\''+esc(p.dni||'')+'\',\''+esc(p.telefono||'')+'\')" '+
+          '<button onclick="selPropFac('+p.id+','+jsArg(p.nombre)+','+jsArg(p.apellido)+','+jsArg(p.dni||'')+','+jsArg(p.telefono||'')+')" '+
           'style="display:flex;align-items:center;gap:.7rem;padding:.6rem .85rem;background:#fff;border:1px solid var(--line);border-radius:.8rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s" '+
           'onmouseover="this.style.borderColor=\'var(--green-500)\';this.style.background=\'var(--green-50)\'" '+
           'onmouseout="this.style.borderColor=\'var(--line)\';this.style.background=\'#fff\'">' +
@@ -1246,7 +1246,7 @@ function _renderItemAC(matches, id) {
     var vence  = item._tipo==='inventario' && typeof htmlVence==='function' ? htmlVence(venceDeInventario(item), true) : '';
     var invId  = item._tipo==='inventario' ? item.id : 0;
     var svcId  = item._tipo==='servicio' ? item.id : 0;
-    return '<li onmousedown="selItemAC(event,'+id+',\''+esc(item.nombre)+'\','+parseFloat(precio)+','+invId+','+svcId+')">' +
+    return '<li onmousedown="selItemAC(event,'+id+','+jsArg(item.nombre)+','+parseFloat(precio)+','+invId+','+svcId+')">' +
       '<span class="ac-cat-pill" style="background:'+colores+'">'+cat+'</span>' +
       '<span style="flex:1;font-weight:600">'+esc(item.nombre)+(vence?' <span style="font-weight:400">'+vence+'</span>':'')+'</span>' +
       '<span style="font-size:.7rem;color:var(--ink-faint)">S/. '+parseFloat(precio).toFixed(2)+stock+'</span>' +

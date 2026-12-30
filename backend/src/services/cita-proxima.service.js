@@ -17,6 +17,7 @@
 const { puede } = require('./permisos.service');
 const { sedeEscritura } = require('./sede.service');
 const { columnaExiste } = require('./esquema.service');
+const { bloqueoFallecida } = require('./mascota.service');
 const { emitirTenant } = require('../sockets/emitir');
 
 const TIPOS = ['medica', 'vacuna', 'desparasitacion'];
@@ -36,6 +37,9 @@ async function leerCitaProxima(req, cp, opts) {
   if (!cp || cp === false || typeof cp !== 'object') return null;
   if (!puede(req, 'citas.crear'))
     return fallo(403, 'Tu rol no puede agendar citas. Guarda el registro sin la cita o pide que la agenden.', 'SIN_PERMISO');
+
+  const bloqueo = await bloqueoFallecida(req, req.body?.mascota_id);
+  if (bloqueo) return fallo(409, bloqueo.message, bloqueo.code);
 
   const fecha = String(cp.fecha || '').slice(0, 10);
   const hora  = String(cp.hora || '').slice(0, 5);
@@ -123,4 +127,4 @@ async function selectCita(req, tabla, alias) {
   };
 }
 
-module.exports = { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita };
+module.exports = { hoyEn, leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita };

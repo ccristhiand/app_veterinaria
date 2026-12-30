@@ -8,6 +8,8 @@ const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita } = require('../services/cita-proxima.service');
 const { obtenerBlobsExamenes, borrarBlobsExamenes } = require('./examenes.routes'); // ← NUEVO: limpiar archivos de exámenes en Azure
 
+const { edadTexto } = require('../services/mascota.service');
+
 const router = Router();
 router.use(authenticate);
 
@@ -405,11 +407,7 @@ router.get('/:id/receta-pdf', async (req, res, next) => {
     );
 
     // 3. Calcular edad mascota
-    let edad = '';
-    if (historia.fecha_nacimiento) {
-      const diff = Math.floor((new Date() - new Date(historia.fecha_nacimiento)) / (1000*60*60*24*365));
-      edad = diff < 1 ? 'Menos de 1 año' : diff === 1 ? '1 año' : diff + ' años';
-    }
+    const edad = edadTexto(historia.fecha_nacimiento);
 
     // 4. Generar HTML de la receta
     const fecha = new Date(historia.fecha).toLocaleDateString('es-PE', {

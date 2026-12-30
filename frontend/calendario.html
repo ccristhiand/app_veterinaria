@@ -918,7 +918,7 @@ function verCita(c) {
   }
   // Cambio de estado rápido (permiso citas.cancelar)
   if (permite('citas.cancelar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']))
-  foot += '<select onchange="cambiarEstadoCita('+c.id+',this.value)" class="vinput" style="font-size:.75rem;width:auto;padding:.35rem .6rem">'+
+  foot += '<select onchange="cambiarEstadoCita('+c.id+',this.value,this)" data-actual="'+c.estado+'" class="vinput" style="font-size:.75rem;width:auto;padding:.35rem .6rem">'+
     ['pendiente','confirmada','en_curso','completada','cancelada'].map(s =>
       '<option value="'+s+'"'+(s===c.estado?' selected':'')+'>'+s+'</option>'
     ).join('')+'</select>';
@@ -934,7 +934,11 @@ function eliminarCitaCal(id) {
   }});
 }
 
-async function cambiarEstadoCita(id, estado) {
+async function cambiarEstadoCita(id, estado, sel) {
+  if (estado === 'cancelada' && !(await vconfirm({ titulo:'¿Cancelar esta cita?', mensaje:'La cita quedará como <b>cancelada</b> y ya no se enviarán recordatorios.', labelOk:'Sí, cancelar cita', labelCancel:'Volver', tipo:'danger' }))) {
+    if (sel) sel.value = sel.dataset.actual;   // el selector vuelve al estado real
+    return;
+  }
   try {
     var res = await api('/citas/'+id+'/estado', { method:'PATCH', body:{ estado } });
     if (res?.ok) {
@@ -1065,7 +1069,7 @@ async function buscarPropNC() {
   try {
     var [resProp, resMasc] = await Promise.all([
       api('/propietarios?search='+encodeURIComponent(q)+'&limit=6'),
-      api('/mascotas?search='+encodeURIComponent(q)+'&limit=4'),
+      api('/mascotas?search='+encodeURIComponent(q)+'&limit=4&estado=activa'),
     ]);
     var propRows = resProp ? (await resProp.json()).data || [] : [];
     var mascRows = resMasc ? (await resMasc.json()).data || [] : [];
@@ -1079,7 +1083,7 @@ async function buscarPropNC() {
     }
     var rows = [...propRows, ...propFromMasc];
     cont.innerHTML = rows.length ? rows.map(p =>
-      '<button onclick="selPropNC('+p.id+',\''+esc(p.nombre)+'\',\''+esc(p.apellido)+'\',\''+esc(p.dni||'')+'\',\''+esc(p.telefono||'')+'\')" '+
+      '<button onclick="selPropNC('+p.id+','+jsArg(p.nombre)+','+jsArg(p.apellido)+','+jsArg(p.dni||'')+','+jsArg(p.telefono||'')+')" '+
       'style="display:flex;align-items:center;gap:.75rem;padding:.7rem .9rem;'+
       'background:#fff;border:1px solid var(--line);border-radius:.85rem;'+
       'cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s" '+
@@ -1108,12 +1112,13 @@ async function selPropNC(id, nombre, apellido, dni, telefono) {
   try {
     var res      = await api('/propietarios/'+id);
     if (!res) return;
-    var mascotas = (await res.json()).data?.mascotas || [];
+    var todasMasc = (await res.json()).data?.mascotas || [];
+    var mascotas  = todasMasc.filter(function(m) { return m.estado !== 'fallecida'; });   // a una fallecida no se le agenda
     _ncMascotasCache = {};
     mascotas.forEach(function(m) { _ncMascotasCache[m.id] = m; });
     document.getElementById('nc-mascotas').innerHTML = mascotas.length
       ? mascotas.map(m =>
-          '<button onclick="selMascotaNC('+m.id+',\''+esc(m.nombre)+'\',\''+esc(m.especie)+'\',\''+esc(m.raza||m.especie)+'\')" '+
+          '<button onclick="selMascotaNC('+m.id+','+jsArg(m.nombre)+','+jsArg(m.especie)+','+jsArg(m.raza||m.especie)+')" '+
           'style="display:flex;align-items:center;gap:.75rem;padding:.7rem .9rem;background:#fff;border:1px solid var(--line);border-radius:.85rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s" '+
           'onmouseover="this.style.borderColor=\'var(--green-500)\';this.style.background=\'var(--green-50)\'" '+
           'onmouseout="this.style.borderColor=\'var(--line)\';this.style.background=\'#fff\'">' +
@@ -1122,7 +1127,7 @@ async function selPropNC(id, nombre, apellido, dni, telefono) {
             (m.alertas_medicas?'<span style="font-size:.62rem;background:#fff1f2;color:#be123c;padding:.2rem .5rem;border-radius:999px;font-weight:700;border:1px solid #fecdd3">⚠️ Alerta</span>':'') +
           '</button>'
         ).join('')
-      : '<div style="font-size:.78rem;color:var(--ink-faint);padding:.5rem;text-align:center">Este propietario no tiene mascotas. <a href="mascotas.html" style="color:var(--green-600);font-weight:600">Registrar mascota</a></div>';
+      : '<div style="font-size:.78rem;color:var(--ink-faint);padding:.5rem;text-align:center">'+(todasMasc.length?'Las mascotas registradas figuran como fallecidas.':'Este propietario no tiene mascotas.')+' <a href="mascotas.html" style="color:var(--green-600);font-weight:600">Registrar mascota</a></div>';
   } catch { document.getElementById('nc-mascotas').innerHTML = '<div style="font-size:.78rem;color:#e11d48">Error al cargar mascotas</div>'; }
 }
 function limpiarPropNC() {

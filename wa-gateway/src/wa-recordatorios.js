@@ -12,6 +12,7 @@
 const mysql = require('mysql2/promise');
 const http  = require('http');
 const path  = require('path');
+const { sqlViva } = require('./mascotas-vivas');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const WA_GATEWAY   = process.env.WA_GATEWAY_URL  || 'http://localhost:5001';
@@ -159,7 +160,7 @@ async function procesarRecordatoriosCitas(tenant, conn, cfg, clinica) {
               p.telefono,
               u.nombre AS veterinario
        FROM citas c
-       JOIN mascotas m ON m.id = c.mascota_id
+       JOIN mascotas m ON m.id = c.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        JOIN usuarios u ON u.id = c.veterinario_id
        WHERE c.estado IN ('pendiente','confirmada')
@@ -239,7 +240,7 @@ async function procesarRecordatoriosVacunas(tenant, conn, cfg, clinica) {
               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', p.nombre, p.apellido)),''), p.razon_social) AS propietario,
               p.telefono
        FROM vacunas v
-       JOIN mascotas m ON m.id = v.mascota_id
+       JOIN mascotas m ON m.id = v.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        WHERE v.notificado = 0
          AND v.proxima_dosis BETWEEN CURDATE() + INTERVAL ? DAY - INTERVAL 1 DAY
@@ -287,7 +288,7 @@ async function procesarRecordatoriosDesparasitaciones(tenant, conn, cfg, clinica
               COALESCE(NULLIF(TRIM(CONCAT_WS(' ', p.nombre, p.apellido)),''), p.razon_social) AS propietario,
               p.telefono
        FROM desparasitaciones d
-       JOIN mascotas m ON m.id = d.mascota_id
+       JOIN mascotas m ON m.id = d.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        WHERE d.notificado = 0
          AND d.proxima_dosis BETWEEN CURDATE() + INTERVAL ? DAY - INTERVAL 1 DAY

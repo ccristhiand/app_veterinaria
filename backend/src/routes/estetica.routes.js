@@ -4,6 +4,7 @@ const { Router } = require('express');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
+const { bloqueoFallecida } = require('../services/mascota.service');
 
 const router = Router();
 // ── GET /api/v1/estetica/foto-publica/:fotoId?carnet=TOKEN ────────
@@ -110,6 +111,8 @@ router.post('/', requirePermiso('estetica.crear'), auditMiddleware('estetica:cre
             incluye_dental, productos, precio, observaciones } = req.body;
     if (!mascota_id || !fecha)
       return res.status(422).json({ success: false, message: 'mascota_id y fecha requeridos.' });
+    const bloqueo = await bloqueoFallecida(req, mascota_id, fecha);
+    if (bloqueo) return res.status(409).json(bloqueo);
     // Sede del servicio: la de su cita o, sin cita, la activa o la principal del usuario
     let sedeServicio = req.sede.activa || req.sede.principal;
     if (cita_id) {

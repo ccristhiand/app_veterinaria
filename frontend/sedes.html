@@ -270,13 +270,13 @@ function cardHTML(s) {
           ✏️ Editar
         </button>
         <span style="color:var(--line)">·</span>
-        <button class="vlink" onclick="toggleSede(${s.id},'${esc(s.nombre)}',${s.activo},${s.es_principal})"
+        <button class="vlink" onclick="toggleSede(${s.id},${jsArg(s.nombre)},${s.activo},${s.es_principal})"
           style="font-size:.78rem;font-weight:600;color:${s.activo ? '#e11d48' : '#15803d'}">
           ${s.activo ? '🚫 Desactivar' : '✅ Activar'}
         </button>
         ${!s.es_principal ? `
           <span style="color:var(--line)">·</span>
-          <button class="vlink" onclick="eliminarSede(${s.id},'${esc(s.nombre)}')"
+          <button class="vlink" onclick="eliminarSede(${s.id},${jsArg(s.nombre)})"
             style="font-size:.78rem;font-weight:600;color:#9ca3af">
             🗑️ Eliminar
           </button>` : ''}

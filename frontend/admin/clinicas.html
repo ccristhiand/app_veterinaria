@@ -1292,6 +1292,7 @@
   async function toggleIntegracion(tipo) {
     var cb     = document.getElementById('integ-' + tipo);
     var activo = cb.checked;
+    if (!activo && !confirm('¿Desactivar la integración ' + tipo.toUpperCase() + ' de esta clínica?')) { cb.checked = true; return; }
     updateToggleUI(tipo, activo);
     try {
       var body = {};

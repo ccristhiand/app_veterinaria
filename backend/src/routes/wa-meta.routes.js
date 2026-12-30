@@ -20,6 +20,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { masterQuery } = require('../config/masterDB');
 const { encrypt, decrypt } = require('../services/crypto.service');
+const { sqlViva } = require('../services/mascota.service');
 const logger      = require('../config/logger');
 
 const router = Router();
@@ -1112,7 +1113,10 @@ const SEGMENTOS = ['todos', 'por_especie', 'vacunas_vencidas', 'citas_semana', '
 const DATOS_CAMPANA = { nombre: 'Nombre del cliente', mascota: 'Mascota(s)', clinica: 'Nombre de la clínica' };
 
 // Misma consulta que usa el procesador wa-meta/src/wa-meta-campanas.js (mantener iguales)
-function sqlSegmento(segmento, valor) {
+// viva: " AND m.estado = 'activa'" (v34) o ''. Las mascotas fallecidas no cuentan; tampoco
+// el cliente cuyas mascotas fallecieron todas (sí el que no tiene ninguna registrada).
+const NO_SOLO_FALLECIDAS = 'AND (m.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM mascotas mf WHERE mf.propietario_id = p.id))';
+function sqlSegmento(segmento, valor, viva = '') {
   const nombre = `COALESCE(NULLIF(TRIM(CONCAT(COALESCE(p.nombre,''),' ',COALESCE(p.apellido,''))),''), p.razon_social)`;
   const base = (joins, where, params = []) => ({
     sql: `SELECT p.id, ${nombre} AS nombre, p.telefono,
@@ -1123,14 +1127,14 @@ function sqlSegmento(segmento, valor) {
     params,
   });
   switch (segmento) {
-    case 'todos':            return base('LEFT JOIN mascotas m ON m.propietario_id = p.id', '');
-    case 'por_especie':      return base('JOIN mascotas m ON m.propietario_id = p.id', 'AND m.especie = ?', [String(valor || '')]);
-    case 'vacunas_vencidas': return base('JOIN mascotas m ON m.propietario_id = p.id JOIN vacunas v ON v.mascota_id = m.id',
+    case 'todos':            return base(`LEFT JOIN mascotas m ON m.propietario_id = p.id${viva}`, NO_SOLO_FALLECIDAS);
+    case 'por_especie':      return base(`JOIN mascotas m ON m.propietario_id = p.id${viva}`, 'AND m.especie = ?', [String(valor || '')]);
+    case 'vacunas_vencidas': return base(`JOIN mascotas m ON m.propietario_id = p.id${viva} JOIN vacunas v ON v.mascota_id = m.id`,
                                          'AND v.proxima_dosis < CURDATE() AND v.notificado = 0');
-    case 'citas_semana':     return base('JOIN mascotas m ON m.propietario_id = p.id JOIN citas c ON c.mascota_id = m.id',
+    case 'citas_semana':     return base(`JOIN mascotas m ON m.propietario_id = p.id${viva} JOIN citas c ON c.mascota_id = m.id`,
                                          "AND c.fecha_hora BETWEEN NOW() AND NOW() + INTERVAL 7 DAY AND c.estado IN ('pendiente','confirmada')");
-    case 'sin_citas_60d':    return base('LEFT JOIN mascotas m ON m.propietario_id = p.id',
-                                         `AND NOT EXISTS (SELECT 1 FROM citas c2 JOIN mascotas m2 ON m2.id = c2.mascota_id
+    case 'sin_citas_60d':    return base(`LEFT JOIN mascotas m ON m.propietario_id = p.id${viva}`,
+                                         `${NO_SOLO_FALLECIDAS} AND NOT EXISTS (SELECT 1 FROM citas c2 JOIN mascotas m2 ON m2.id = c2.mascota_id
                                                           WHERE m2.propietario_id = p.id AND c2.fecha_hora >= NOW() - INTERVAL 60 DAY)`);
     default: return null;
   }
@@ -1139,7 +1143,7 @@ function sqlSegmento(segmento, valor) {
 // ── GET /campanas/contar?segmento=&valor= — cuántos clientes recibirían ──
 router.get('/campanas/contar', async (req, res, next) => {
   try {
-    const q = sqlSegmento(String(req.query.segmento || ''), req.query.valor);
+    const q = sqlSegmento(String(req.query.segmento || ''), req.query.valor, await sqlViva(req));
     if (!q) return res.status(422).json({ success: false, message: 'Segmento inválido.' });
     const [r] = await req.db.query(`SELECT COUNT(*) AS n FROM (${q.sql}) x`, q.params);
     return res.json({ success: true, data: { total: Number(r?.n || 0) } });
@@ -1152,7 +1156,7 @@ router.get('/campanas/especies', async (req, res, next) => {
     const rows = await req.db.query(
       `SELECT m.especie, COUNT(DISTINCT p.id) AS clientes
        FROM mascotas m JOIN propietarios p ON p.id = m.propietario_id
-       WHERE m.especie IS NOT NULL AND TRIM(m.especie) <> '' AND p.telefono IS NOT NULL AND TRIM(p.telefono) <> ''
+       WHERE m.especie IS NOT NULL AND TRIM(m.especie) <> '' AND p.telefono IS NOT NULL AND TRIM(p.telefono) <> ''${await sqlViva(req)}
        GROUP BY m.especie ORDER BY clientes DESC LIMIT 30`
     );
     return res.json({ success: true, data: rows });

@@ -6,6 +6,8 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { pipeFotoMascota } = require('./mascotas-foto.routes'); // ← NUEVO: foto en carnet público
 
+const { conEstado } = require('../services/mascota.service');
+
 const router = Router();
 
 // Helper para formatear fechas DATE de MySQL
@@ -75,6 +77,7 @@ router.get('/:token', async (req, res, next) => {
       `SELECT c.*, m.nombre AS mascota_nombre, m.especie, m.raza,
               m.sexo, m.fecha_nacimiento, m.peso_kg, m.color, m.microchip,
               m.alergias, m.alertas_medicas, m.foto_updated_at,
+              ${(await conEstado(req)) ? "m.estado AS mascota_estado, DATE_FORMAT(m.fecha_fallecimiento, '%Y-%m-%d') AS fecha_fallecimiento," : ''}
               CONCAT(p.nombre,' ',p.apellido) AS propietario,
               p.telefono, p.email
        FROM carnets_digitales c
@@ -106,6 +109,8 @@ router.get('/:token', async (req, res, next) => {
       color_acento  : tenantBranding?.color_acento   || branding?.color_acento  || '#15803d',
     };
 
+    const fallecida = carnet.mascota_estado === 'fallecida';
+
     // Vacunas
     const vacunasRaw = await req.db.query(
       `SELECT nombre, fabricante, lote, fecha_aplicacion, proxima_dosis, notas
@@ -115,7 +120,7 @@ router.get('/:token', async (req, res, next) => {
     const vacunas = vacunasRaw.map(v => ({
       ...v,
       fecha_aplicacion: formatDate(v.fecha_aplicacion),
-      proxima_dosis   : formatDate(v.proxima_dosis),
+      proxima_dosis   : fallecida ? null : formatDate(v.proxima_dosis),
     }));
 
     // Desparasitaciones
@@ -130,7 +135,7 @@ router.get('/:token', async (req, res, next) => {
     const desparasitaciones = despaRaw.map(d => ({
       ...d,
       fecha_aplicacion: formatDate(d.fecha_aplicacion),
-      proxima_dosis   : formatDate(d.proxima_dosis),
+      proxima_dosis   : fallecida ? null : formatDate(d.proxima_dosis),
     }));
 
     // Próximas citas

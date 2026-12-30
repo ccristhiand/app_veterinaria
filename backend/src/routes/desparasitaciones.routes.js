@@ -5,6 +5,8 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita } = require('../services/cita-proxima.service');
 
+const { bloqueoFallecida } = require('../services/mascota.service');
+
 const router = Router();
 router.use(authenticate);
 
@@ -34,6 +36,8 @@ router.post('/', requirePermiso('preventivo.crear'), async (req, res, next) => {
     if (!mascota_id || !producto || !fecha_aplicacion) {
       return res.status(422).json({ success: false, message: 'mascota_id, producto y fecha_aplicacion son requeridos' });
     }
+    const bloqueo = await bloqueoFallecida(req, mascota_id, fecha_aplicacion);
+    if (bloqueo) return res.status(409).json(bloqueo);
     const cp = await leerCitaProxima(req,
       req.body.cita_proxima && { fecha: proxima_dosis, ...req.body.cita_proxima },
       { tipo: 'desparasitacion', motivo: `Desparasitación: ${producto}`, fechaMinima: fecha_aplicacion,

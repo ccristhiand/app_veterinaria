@@ -433,6 +433,11 @@ function fechaHoraAhoraInput() {
 
 // ── Utilities ────────────────────────────────────────────────────
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+// Valores para handlers inline (onclick="fn(${jsArg(x)})"): esc() no basta, un apóstrofo
+// (p.ej. "D'Jhanira") cierra la cadena '...' y rompe el JS del atributo. Se serializa a
+// JSON y se escapa para atributo con comillas dobles; el navegador decodifica &quot; antes de ejecutar.
+const jsVal = v => JSON.stringify(v ?? null).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const jsArg = s => jsVal(String(s ?? ''));
 
 // ── Zona horaria dinámica del tenant ─────────────────────────────
 function getTZ() {
@@ -521,6 +526,14 @@ function mascotaFotoHTML(m) {
   var v = encodeURIComponent(String(m.foto_updated_at));
   return '<img data-mfoto="' + m.id + '" data-mfv="' + v + '" data-emoji="' + emoji + '" alt="' + esc(m.nombre || 'foto') + '"' +
     ' style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;opacity:0;transition:opacity .25s"/>';
+}
+
+/** Etiqueta "🕊️ Fallecida" (v34) para listas y fichas; '' si la mascota está activa. */
+function chipFallecida(m, conFecha) {
+  if (!m || m.estado !== 'fallecida') return '';
+  return '<span style="display:inline-block;font-size:.62rem;background:#f1f5f9;color:#475569;padding:.15rem .5rem;border-radius:999px;' +
+    'font-weight:700;border:1px solid #cbd5e1;white-space:nowrap;vertical-align:middle">🕊️ Fallecida' +
+    (conFecha && m.fecha_fallecimiento ? ' · ' + fDate(m.fecha_fallecimiento) : '') + '</span>';
 }
 
 function _cargarFotoMascota(img) {
@@ -875,7 +888,7 @@ const ACCIONES_UI = {
   },
   mascotas: {
     abrirModalNuevo: 'mascotas.crear', abrirModalEditar: 'mascotas.editar', abrirModalEliminarMasc: 'mascotas.eliminar',
-    abrirModalCarnet: 'carnet.ver', regenerarToken: 'carnet.gestionar',
+    abrirFallecimiento: 'mascotas.editar', abrirModalCarnet: 'carnet.ver', regenerarToken: 'carnet.gestionar',
   },
   historia: {
     'openModal:modal-consulta': 'historia.crear', abrirEditarConsulta: 'historia.editar', verAEditar: 'historia.editar',
@@ -885,6 +898,7 @@ const ACCIONES_UI = {
     abrirModalDesparasitacion: 'preventivo.crear', eliminarDesparasitacion: 'preventivo.eliminar',
     abrirModalEstetica: 'estetica.crear', abrirEditarEstetica: 'estetica.editar', eliminarEstetica: 'estetica.eliminar',
     abrirSubidaFotos: 'estetica.crear|estetica.editar',
+    abrirInformeMedico: 'historia.crear|historia.editar',
     abrirModalExamenes: 'examenes.crear', generarProformaDesdeConsulta: 'proformas.crear',
   },
   citas: {

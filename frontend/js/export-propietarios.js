@@ -48,7 +48,7 @@
     if (p.length !== 3 || !p[0]) return null;
     var e = hoy.getFullYear() - p[0];
     if (hoy.getMonth() + 1 < p[1] || (hoy.getMonth() + 1 === p[1] && hoy.getDate() < p[2])) e--;
-    return e < 0 ? 0 : e;
+    return e < 0 || e > 100 ? null : e;   // fecha imposible (año mal escrito): sin edad
   }
 
   function fechaHoy(hoy) {

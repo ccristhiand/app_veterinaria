@@ -10,6 +10,7 @@ const { Router } = require('express');
 const http       = require('http');
 const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
+const { sqlViva } = require('../services/mascota.service');
 
 // ── Azure Blob — cliente singleton (no crear uno por request) ─────
 let _waAzureClient = null;
@@ -302,10 +303,10 @@ router.get('/campanas/proyeccion', requirePermiso('whatsapp.campanas'), async (r
         sql = "SELECT COUNT(DISTINCT id) AS total FROM propietarios WHERE telefono IS NOT NULL AND telefono != ''";
         break;
       case 'por_especie':
-        sql = `SELECT COUNT(DISTINCT p.id) AS total FROM propietarios p JOIN mascotas m ON m.propietario_id=p.id WHERE m.especie='${req.db.escape(segmento_valor||'perro').replace(/'/g,"'")}' AND p.telefono IS NOT NULL`;
+        sql = `SELECT COUNT(DISTINCT p.id) AS total FROM propietarios p JOIN mascotas m ON m.propietario_id=p.id WHERE m.especie='${req.db.escape(segmento_valor||'perro').replace(/'/g,"'")}' AND p.telefono IS NOT NULL${await sqlViva(req)}`;
         break;
       case 'vacunas_vencidas':
-        sql = "SELECT COUNT(DISTINCT p.id) AS total FROM propietarios p JOIN mascotas m ON m.propietario_id=p.id JOIN vacunas v ON v.mascota_id=m.id WHERE v.proxima_dosis < CURDATE() AND p.telefono IS NOT NULL";
+        sql = `SELECT COUNT(DISTINCT p.id) AS total FROM propietarios p JOIN mascotas m ON m.propietario_id=p.id JOIN vacunas v ON v.mascota_id=m.id WHERE v.proxima_dosis < CURDATE() AND p.telefono IS NOT NULL${await sqlViva(req)}`;
         break;
       case 'sin_citas_60d':
         sql = "SELECT COUNT(DISTINCT p.id) AS total FROM propietarios p WHERE p.id NOT IN (SELECT DISTINCT mascota_id FROM citas WHERE fecha_hora >= DATE_SUB(NOW(),INTERVAL 60 DAY)) AND p.telefono IS NOT NULL";

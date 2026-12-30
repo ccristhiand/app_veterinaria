@@ -569,6 +569,7 @@
   }
 
   async function regenerarToken() {
+    if (!confirm('¿Generar un token nuevo? El actual dejará de valer y habrá que actualizarlo en Meta.')) return;
     try {
       const res = await adminFetch('/wa/plataforma-meta/token', { method: 'POST' });
       const d = await res.json();

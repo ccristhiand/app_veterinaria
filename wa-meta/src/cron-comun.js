@@ -108,6 +108,14 @@ function fHora(d, tz) {
   return new Date(d).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', timeZone: tz || 'America/Lima' });
 }
 
+/** " AND <alias>.estado = 'activa'" si la clínica ya tiene la migración v34 (mascotas fallecidas); si no, ''. */
+async function sqlViva(conn, alias = 'm') {
+  const [[r]] = await conn.execute(
+    `SELECT COUNT(*) AS n FROM information_schema.COLUMNS
+      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'mascotas' AND COLUMN_NAME = 'estado'`);
+  return Number(r?.n) > 0 ? ` AND ${alias}.estado = 'activa'` : '';
+}
+
 const esperar = ms => new Promise(r => setTimeout(r, ms));
 
-module.exports = { masterQuery, getTenantConn, SQL_TENANTS_META, enviarPlantilla, fDate, fHora, esperar };
+module.exports = { masterQuery, getTenantConn, SQL_TENANTS_META, enviarPlantilla, fDate, fHora, esperar, sqlViva };

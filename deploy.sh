@@ -3,11 +3,13 @@
 #  Despliegue de VetClinic en un servidor (pruebas o producción).
 #  Un solo comando: actualiza el código, instala dependencias si cambiaron,
 #  pasa las migraciones NUEVAS a todas las clínicas, reinicia la API y la verifica.
+#  Si cambió el código de wa-gateway o wa-meta, reinicia también esos procesos (solo si están corriendo).
 #
 #  Uso (en el servidor, desde la carpeta del repo):
 #    bash deploy.sh                    → despliega lo que haya en origin/<rama actual>
 #    bash deploy.sh --simulacro        → solo muestra qué haría (commits y migraciones); no cambia nada
 #    bash deploy.sh --solo test        → las migraciones solo en esas clínicas (separadas por coma)
+#    bash deploy.sh --excepto nahumvet → las migraciones en todas MENOS esas clínicas
 #    bash deploy.sh -y                 → sin pedir confirmación
 #    bash deploy.sh --desde ORIG_HEAD  → no baja nada: migra lo nuevo entre ese commit y el actual
 #                                        (útil si ya hiciste "git pull" a mano)
@@ -23,18 +25,20 @@
 set -euo pipefail
 
 # ── Opciones ──────────────────────────────────────────────────────
-SIMULACRO=0; SI=0; SOLO=""; DESDE=""; MIGRAR=""
+SIMULACRO=0; SI=0; SOLO=""; EXCEPTO=""; DESDE=""; MIGRAR=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --simulacro) SIMULACRO=1 ;;
     -y|--si)     SI=1 ;;
     --solo)      SOLO="${2:-}"; shift ;;
     --solo=*)    SOLO="${1#--solo=}" ;;
+    --excepto)   EXCEPTO="${2:-}"; shift ;;
+    --excepto=*) EXCEPTO="${1#--excepto=}" ;;
     --desde)     DESDE="${2:-}"; shift ;;
     --desde=*)   DESDE="${1#--desde=}" ;;
     --migrar)    MIGRAR="${2:-}"; shift ;;
     --migrar=*)  MIGRAR="${1#--migrar=}" ;;
-    -h|--help)   sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help)   sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "Opción desconocida: $1 (usa --help)"; exit 2 ;;
   esac
   shift
@@ -100,11 +104,12 @@ fi
 DEPS="$(git diff --name-only "$BASE" "$DESTINO" -- backend/package.json backend/package-lock.json || true)"
 
 echo
-if [ -n "$MIGS" ]; then echo "Migraciones a pasar: $MIGS${SOLO:+   (solo en: $SOLO)}"; else echo "Migraciones a pasar: ninguna"; fi
+if [ -n "$MIGS" ]; then echo "Migraciones a pasar: $MIGS${SOLO:+   (solo en: $SOLO)}${EXCEPTO:+   (excepto: $EXCEPTO)}"; else echo "Migraciones a pasar: ninguna"; fi
 if [ -n "${MODIF:-}" ]; then
   aviso "Migraciones ya existentes que cambiaron (NO se vuelven a pasar):"
   echo "$MODIF" | sed 's/^/     /'
 fi
+WA_CAMBIOS="$(git diff --name-only "$BASE" "$DESTINO" -- wa-gateway wa-meta || true)"
 [ -n "$DEPS" ] && echo "Dependencias: cambiaron, se instalarán (npm ci)"
 echo "Luego: pm2 restart $PM2_APP y verificación en http://localhost:$PUERTO/health"
 
@@ -123,7 +128,7 @@ if [ "$SIMULACRO" = 1 ]; then
     if [ -z "$DESDE" ] && [ -z "$MIGRAR" ]; then
       aviso "Las migraciones nuevas aún no están en el servidor: el simulacro real se ve después de actualizar."
     else
-      (cd backend && node scripts/migrar-clinicas.js $MIGS ${SOLO:+--solo "$SOLO"}) || true
+      (cd backend && node scripts/migrar-clinicas.js $MIGS ${SOLO:+--solo "$SOLO"} ${EXCEPTO:+--excepto "$EXCEPTO"}) || true
     fi
   fi
   ok "Simulacro terminado: no se cambió nada."
@@ -163,14 +168,42 @@ fi
 # ── 4. Migraciones ────────────────────────────────────────────────
 if [ -n "$MIGS" ]; then
   azul "Migrando clínicas: $MIGS"
-  if ! (cd backend && node scripts/migrar-clinicas.js $MIGS --ejecutar ${SOLO:+--solo "$SOLO"}); then
+  if ! (cd backend && node scripts/migrar-clinicas.js $MIGS --ejecutar ${SOLO:+--solo "$SOLO"} ${EXCEPTO:+--excepto "$EXCEPTO"}); then
     error "Alguna clínica falló al migrar (ver arriba). La API NO se reinició: sigue corriendo la versión anterior."
-    echo "   Corrige y repite solo las migraciones:  bash deploy.sh --migrar \"$MIGS\"${SOLO:+ --solo $SOLO}" >&2
+    echo "   Corrige y repite solo las migraciones:  bash deploy.sh --migrar \"$MIGS\"${SOLO:+ --solo $SOLO}${EXCEPTO:+ --excepto $EXCEPTO}" >&2
     echo "   Para volver el código atrás:            git reset --hard $(git rev-parse --short "$ANTES")" >&2
     exit 1
   fi
   ok "Migraciones aplicadas"
 fi
+
+# Procesos de WhatsApp cuyo código cambió: se reinician solo los que ya están corriendo
+# (se reconocen por su carpeta, no por el nombre que tengan en pm2)
+reiniciar_whatsapp() {
+  [ -n "$WA_CAMBIOS" ] || return 0
+  azul "Reiniciando los procesos de WhatsApp"
+  local lista id nombre
+  lista="$(pm2 jlist 2>/dev/null | node -e '
+    let s = ""; process.stdin.on("data", d => s += d).on("end", () => {
+      const cambios = process.argv[1].split("\n");
+      const dirs = ["wa-gateway", "wa-meta"].filter(d => cambios.some(c => c.startsWith(d + "/")));
+      const real = r => { try { return require("fs").realpathSync(r); } catch { return r; } };   // por si hay enlaces simbólicos
+      const repo = real(process.argv[2]);
+      let procs = []; try { procs = JSON.parse(s.slice(s.indexOf("[{"))); } catch {}
+      for (const p of procs) {
+        const ruta = real((p.pm2_env && p.pm2_env.pm_exec_path) || "");
+        if (p.pm2_env && p.pm2_env.status === "online" && dirs.some(d => ruta.startsWith(repo + "/" + d + "/")))
+          console.log(p.pm_id + " " + p.name);
+      }
+    });' "$WA_CAMBIOS" "$(pwd -P)" || true)"
+  if [ -z "$lista" ]; then
+    aviso "Cambió código de WhatsApp, pero no hay procesos suyos corriendo en esta carpeta. Si existen, reinícialos a mano (pm2 list)."
+    return 0
+  fi
+  while read -r id nombre; do
+    if pm2 restart "$id" >/dev/null </dev/null; then ok "$nombre reiniciado"; else aviso "No se pudo reiniciar $nombre: hazlo a mano (pm2 restart $id)"; fi
+  done <<< "$lista"
+}
 
 # ── 5. Reinicio y verificación ────────────────────────────────────
 azul "Reiniciando $PM2_APP"
@@ -178,6 +211,7 @@ pm2 restart "$PM2_APP" --update-env >/dev/null
 for i in $(seq 1 30); do
   if curl -fsS "http://localhost:$PUERTO/health" >/dev/null 2>&1; then
     ok "La API responde en el puerto $PUERTO"
+    reiniciar_whatsapp
     echo
     ok "Despliegue terminado: $(git rev-parse --short "$ANTES") → $(git rev-parse --short HEAD)"
     exit 0

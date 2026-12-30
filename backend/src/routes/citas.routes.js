@@ -9,6 +9,8 @@ const { puede } = require('../services/permisos.service');
 
 const { filtroSede, sedeEscritura, exigirAcceso } = require('../services/sede.service');
 
+const { bloqueoFallecida } = require('../services/mascota.service');
+
 const router = Router();
 router.use(authenticate);
 
@@ -73,6 +75,13 @@ async function veterinarioInactivo(req, veterinarioId, citaId = null) {
   return !!u;
 }
 
+// Una cita de una mascota fallecida no puede volver a quedar por atender
+async function reactivaFallecida(req, estado) {
+  if (!['pendiente', 'confirmada'].includes(estado)) return null;
+  const [c] = await req.db.query('SELECT mascota_id FROM citas WHERE id = ?', [req.params.id]);
+  return c ? bloqueoFallecida(req, c.mascota_id) : null;
+}
+
 // GET /api/v1/citas/:id
 router.get('/:id', async (req, res, next) => {
   try {
@@ -103,6 +112,8 @@ router.post('/', requirePermiso('citas.crear'), auditMiddleware('citas:creado', 
 
     if (!mascota_id || !veterinario_id || !fecha_hora || !motivo)
       return res.status(422).json({ success: false, message: 'Campos obligatorios faltantes.' });
+    const bloqueo = await bloqueoFallecida(req, mascota_id);
+    if (bloqueo) return res.status(409).json(bloqueo);
     if (await veterinarioInactivo(req, veterinario_id))
       return res.status(422).json({ success: false, message: 'El veterinario seleccionado está inactivo.' });
 
@@ -143,6 +154,8 @@ router.put('/:id', requirePermiso('citas.editar'), auditMiddleware('citas:actual
             tipo_cita } = req.body;
 
     await exigirSedeDeCita(req);
+    const bloqueo = await reactivaFallecida(req, estado || 'pendiente');
+    if (bloqueo) return res.status(409).json(bloqueo);
     if (await veterinarioInactivo(req, veterinario_id, req.params.id))
       return res.status(422).json({ success: false, message: 'El veterinario seleccionado está inactivo.' });
     const tiposValidos = ['medica','vacuna','desparasitacion','estetica'];
@@ -168,6 +181,8 @@ router.patch('/:id/estado', requirePermiso('citas.cancelar'), auditMiddleware('c
   try {
     const { estado } = req.body;
     await exigirSedeDeCita(req);
+    const bloqueo = await reactivaFallecida(req, estado);
+    if (bloqueo) return res.status(409).json(bloqueo);
     await req.db.query('UPDATE citas SET estado=? WHERE id=?', [estado, req.params.id]);
     const io = req.app.get('io');
     if (io) emitirTenant(req, 'cita:actualizada', { type: 'cita:actualizada', payload: { id: req.params.id, estado } });

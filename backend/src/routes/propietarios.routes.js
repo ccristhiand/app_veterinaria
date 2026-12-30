@@ -5,6 +5,7 @@ const { authenticate } = require('../middlewares/auth.middleware');
 const { requirePermiso } = require('../middlewares/permisos.middleware');
 const { auditMiddleware } = require('../middlewares/audit.middleware');
 const { puede } = require('../services/permisos.service');
+const { conEstado, edadTexto, errorNacimiento } = require('../services/mascota.service');
 
 const router = Router();
 router.use(authenticate);
@@ -83,6 +84,9 @@ function validarMascotas(mascotas) {
     // Al crear se exigen nombre y especie; al actualizar, si se envían, no pueden quedar vacíos.
     if (!id || 'nombre' in limpia)  { if (!limpia.nombre)  return { error: `La mascota ${etiqueta} necesita nombre.` }; }
     if (!id || 'especie' in limpia) { if (!limpia.especie) return { error: `La mascota ${etiqueta} necesita especie.` }; }
+
+    const errNac = errorNacimiento(limpia.fecha_nacimiento);
+    if (errNac) return { error: `Mascota ${etiqueta}: ${errNac}` };
 
     lista.push({ id, ...limpia });
   }
@@ -208,7 +212,9 @@ router.get('/:id', async (req, res, next) => {
     if (!prop) return res.status(404).json({ success: false, message: 'Propietario no encontrado.' });
 
     const mascotas = await req.db.query(
-      'SELECT id, nombre, especie, raza, sexo, peso_kg, color, alertas_medicas, fecha_nacimiento, microchip, foto_updated_at FROM mascotas WHERE propietario_id = ? ORDER BY nombre',
+      'SELECT id, nombre, especie, raza, sexo, peso_kg, color, alertas_medicas, fecha_nacimiento, microchip, foto_updated_at' +
+      ((await conEstado(req)) ? ', estado, fecha_fallecimiento' : '') +
+      ' FROM mascotas WHERE propietario_id = ? ORDER BY nombre',
       [req.params.id]
     );
     return res.json({ success: true, data: { ...prop, mascotas } });
@@ -381,6 +387,24 @@ router.use('/:id/informe', (req, res, next) => {
   next();
 });
 
+/**
+ * Mascotas que van en el informe: ?mascotas=3,8 → solo esas; sin el parámetro, todas.
+ * Siempre limitado a las de este propietario. null = la selección no tiene ninguna suya.
+ */
+async function mascotasDelInforme(req) {
+  let sql = 'SELECT * FROM mascotas WHERE propietario_id = ?';
+  const params = [req.params.id];
+  if (req.query.mascotas !== undefined) {
+    const ids = [...new Set(String(req.query.mascotas).split(',').map(n => parseInt(n, 10)).filter(n => n > 0))].slice(0, 200);
+    if (!ids.length) return null;
+    sql += ` AND id IN (${ids.map(() => '?').join(',')})`;
+    params.push(...ids);
+  }
+  const rows = await req.db.query(sql + ' ORDER BY nombre', params);
+  return req.query.mascotas !== undefined && !rows.length ? null : rows;
+}
+const SIN_SELECCION = { success: false, message: 'Selecciona al menos una mascota de este propietario.' };
+
 // ── GET /api/v1/propietarios/:id/informe/pdf ──────────────────────
 router.get('/:id/informe/pdf', async (req, res, next) => {
   try {
@@ -391,9 +415,8 @@ router.get('/:id/informe/pdf', async (req, res, next) => {
     const [p] = await req.db.query('SELECT * FROM propietarios WHERE id = ?', [req.params.id]);
     if (!p) return res.status(404).json({ success: false, message: 'Propietario no encontrado.' });
 
-    const mascotas = await req.db.query(
-      'SELECT * FROM mascotas WHERE propietario_id = ? ORDER BY nombre', [req.params.id]
-    );
+    const mascotas = await mascotasDelInforme(req);
+    if (!mascotas) return res.status(422).json(SIN_SELECCION);
     const [empresa] = await req.db.query('SELECT * FROM empresa_config LIMIT 1');
 
     for (const m of mascotas) {
@@ -436,9 +459,8 @@ router.get('/:id/informe/pdf', async (req, res, next) => {
       </div>`;
 
     const mascotasHtml = mascotas.map((m, mi) => {
-      const edadMs    = m.fecha_nacimiento ? Date.now() - new Date(m.fecha_nacimiento) : null;
-      const edadAnios = edadMs ? Math.floor(edadMs / (1000*60*60*24*365)) : null;
-      const edad      = edadAnios !== null ? (edadAnios < 1 ? 'Menos de 1 año' : edadAnios + ' año' + (edadAnios > 1 ? 's' : '')) : null;
+      const fallecida = m.estado === 'fallecida';
+      const edad      = edadTexto(m.fecha_nacimiento, fallecida && m.fecha_fallecimiento ? new Date(m.fecha_fallecimiento) : undefined);
       const eColor    = especie2color(m.especie);
       const eBg       = especie2bg(m.especie);
 
@@ -593,6 +615,7 @@ router.get('/:id/informe/pdf', async (req, res, next) => {
               <div style="color:rgba(255,255,255,.8);font-size:10px;margin-top:2px">
                 ${esc(m.especie.charAt(0).toUpperCase()+m.especie.slice(1))}${m.raza ? ' · '+esc(m.raza) : ''} · ${esc(m.sexo)}${edad ? ' · '+edad : ''}
               </div>
+              ${fallecida ? `<div style="display:inline-block;margin-top:5px;background:rgba(255,255,255,.22);color:#fff;font-size:9px;font-weight:700;padding:2px 9px;border-radius:999px">Fallecida${m.fecha_fallecimiento ? ' · ' + fDate(m.fecha_fallecimiento) : ''}</div>` : ''}
             </div>
             <div style="text-align:right">
               ${m.peso_kg ? `<div style="background:rgba(255,255,255,.2);border-radius:8px;padding:4px 10px;color:#fff;font-size:11px;font-weight:700">⚖️ ${m.peso_kg} kg</div>` : ''}
@@ -753,9 +776,8 @@ router.get('/:id/informe', async (req, res, next) => {
     const [p] = await req.db.query('SELECT * FROM propietarios WHERE id = ?', [req.params.id]);
     if (!p) return res.status(404).json({ success: false, message: 'Propietario no encontrado.' });
 
-    const mascotas = await req.db.query(
-      'SELECT * FROM mascotas WHERE propietario_id = ? ORDER BY nombre', [req.params.id]
-    );
+    const mascotas = await mascotasDelInforme(req);
+    if (!mascotas) return res.status(422).json(SIN_SELECCION);
     for (const m of mascotas) {
       m.historia = await req.db.query(
         `SELECT h.*, u.nombre AS veterinario_nombre

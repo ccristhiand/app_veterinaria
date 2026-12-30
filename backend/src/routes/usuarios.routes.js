@@ -9,6 +9,8 @@ const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.m
 const { masterQuery } = require('../config/masterDB');
 const { invalidarTenant, tenantIdDe } = require('../services/permisos.service');
 
+const { columnaExiste } = require('../services/esquema.service');
+
 const ROLES_FIJOS = ['admin','veterinario','recepcionista','veterinario_recepcionista','groomer'];
 
 /** ¿La clínica ya tiene la tabla roles (migración v24)? */
@@ -42,6 +44,13 @@ const SOLO_ADMIN = { success: false, code: 'SIN_PERMISO', message: 'Solo un admi
 
 // Rol del usuario (tabla roles) para los SELECT; si u.rol_id está vacío, el rol del sistema de u.rol
 const JOIN_ROL = 'LEFT JOIN roles r ON r.id = COALESCE(u.rol_id, (SELECT r0.id FROM roles r0 WHERE r0.codigo = u.rol))';
+
+// N.° de colegiatura (v34): sale en la firma del informe médico
+async function guardarColegiatura(req, usuarioId, valor) {
+  if (valor === undefined || !(await columnaExiste(req, 'usuarios', 'colegiatura'))) return;
+  await req.db.query('UPDATE usuarios SET colegiatura = ? WHERE id = ?',
+    [String(valor || '').trim().slice(0, 30) || null, usuarioId]);
+}
 
 const router = Router();
 router.use(authenticate);
@@ -172,8 +181,9 @@ router.get('/:id', async (req, res, next) => {
   try {
     // CAMBIO: incluir sede en el detalle
     const conRoles = await hayRoles(req.db);
+    const conColegiatura = await columnaExiste(req, 'usuarios', 'colegiatura');
     const [user] = await req.db.query(
-      `SELECT u.id, u.nombre, u.email, u.rol, u.activo, u.created_at,
+      `SELECT u.id, u.nombre, u.email, u.rol, u.activo, u.created_at,${conColegiatura ? ' u.colegiatura,' : ''}
               ${conRoles ? 'r.id AS rol_id, r.nombre AS rol_nombre,' : ''}
               u.sede_id, s.nombre AS sede_nombre
        FROM usuarios u
@@ -238,6 +248,7 @@ router.post('/', requirePermiso('usuarios.crear'), auditMiddleware('usuarios:cre
           'INSERT INTO usuarios (nombre, email, password, rol, sede_id, activo, must_change_password) VALUES (?,?,?,?,?,1,1)',
           [nombre.trim(), email.trim().toLowerCase(), hash, rr.rol, sedes.principal]);
     await guardarSedesUsuario(req.db, result.insertId, sedes.ids);
+    await guardarColegiatura(req, result.insertId, req.body.colegiatura);
 
     const [nuevoUsuario] = await req.db.query(
       `SELECT id, nombre, email, rol, sede_id, activo, must_change_password, created_at
@@ -295,6 +306,7 @@ router.put('/:id', requirePermiso('usuarios.editar'), auditMiddleware('usuarios:
       );
     }
     await guardarSedesUsuario(req.db, req.params.id, sedes.ids);
+    await guardarColegiatura(req, req.params.id, req.body.colegiatura);
     invalidarTenant(tenantIdDe(req));   // su rol pudo cambiar: recalcular permisos
 
     return res.json({ success:true, message:'Usuario actualizado.' });

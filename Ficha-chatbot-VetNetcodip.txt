@@ -1,0 +1,629 @@
+﻿=== FICHA ===
+
+1. QUÉ ES Y QUÉ RESUELVE
+
+VetNetcodip es un sistema por internet para administrar clínicas veterinarias. Reúne en un solo lugar las citas, las fichas de mascotas y dueños, la historia clínica, las vacunas, el inventario, las ventas, la caja, los reportes y los avisos por WhatsApp. No hay que instalar programas: se usa desde el navegador de una computadora, tablet o celular con internet. Cada clínica entra por su propia dirección web, con su nombre, logo y colores.
+
+Problemas que tiene hoy una veterinaria y cómo ayuda el sistema:
+
+- Agenda en cuaderno: hay tachones y clientes que no llegan porque nadie les recordó. El sistema ordena las citas por día, semana, mes y veterinario, y envía recordatorios por WhatsApp.
+- Fichas perdidas: se busca la historia en cajones mientras el cliente espera. En el sistema se encuentra por nombre de la mascota, DNI o teléfono del dueño.
+- Vacunas olvidadas: nadie recuerda la siguiente dosis. El sistema guarda la fecha, avisa al dueño y permite dejar agendada la próxima cita.
+- Inventario a ciegas: se descubre que falta un producto, o que venció, cuando ya se necesita. El sistema muestra el stock bajo y los vencimientos, y vende primero lo que vence antes.
+- Caja que no cuadra: se suma a mano al final del día. El sistema suma las ventas por efectivo, tarjeta, Yape, Plin y transferencia, y las compara con el efectivo contado.
+
+Beneficios concretos:
+
+1. Menos citas y vacunas olvidadas, gracias a los recordatorios por WhatsApp.
+2. La historia completa de cada mascota a la mano: consultas, recetas, exámenes, vacunas y baños.
+3. Control del stock por lote y fecha de vencimiento.
+4. Cierre de caja con la diferencia entre lo esperado y lo contado.
+5. Saber cuánto se gana: reportes de ingresos, gastos y rentabilidad, que se pueden pasar a Excel o PDF.
+
+Los módulos disponibles dependen del plan.
+
+2. A QUIÉN LE SIRVE
+
+Ideal para:
+- Consultorios y clínicas veterinarias pequeñas y medianas.
+- Veterinarias que además tienen baño y corte, farmacia o tienda de productos.
+- Clínicas con más de una sede.
+
+Países:
+- Está pensado principalmente para Perú: soles, IGV, boletas y facturas, SUNAT, Yape, Plin y búsqueda por DNI o RUC.
+- La web también recibe solicitudes de Colombia, México, Argentina, Chile, Ecuador y Bolivia. Se puede cambiar la moneda y el porcentaje de impuesto.
+- La facturación electrónica es solo para SUNAT, Perú.
+- FALTA CONFIRMAR: si hoy se vende y se da soporte fuera de Perú.
+
+No es para:
+- Negocios que no son veterinarios.
+- Quien necesita trabajar sin internet.
+- Quien busca una contabilidad completa o planilla de sueldos.
+- Hospitales que necesitan control detallado de camas e internamiento.
+
+3. FUNCIONES
+
+En todos los planes:
+
+- Panel de inicio: muestra las citas de hoy, las pendientes, las completadas y los productos con stock bajo. Sirve para ver el día de un vistazo.
+- Citas: registra citas médicas, de vacuna, desparasitación y estética, con profesional, hora, duración y estado. Sirve para dejar el cuaderno.
+- Calendario: muestra las citas por mes, semana o día, y por veterinario. Sirve para organizar los turnos de atención.
+- Propietarios: guarda los datos y documentos de cada cliente y sus mascotas, y los descarga en Excel. Sirve para tener una base de clientes ordenada.
+- Búsqueda por DNI o RUC: completa los datos del cliente automáticamente. Es una función que nuestro equipo activa por clínica. FALTA CONFIRMAR: en qué planes se incluye.
+- Mascotas: guarda foto, especie, raza, peso, microchip, alergias y alertas médicas. Sirve para atender con la información correcta.
+- Historia clínica: registra motivo, examen, diagnóstico, tratamiento, peso, temperatura y seguimientos. Sirve para ver toda la evolución del paciente.
+- Recetas: se agregan en la consulta y se imprimen. Sirve para entregar indicaciones claras.
+- Exámenes: guarda resultados en PDF o imagen, de hasta 10 MB cada archivo. Sirve para no perder análisis, radiografías ni ecografías.
+- Vacunas y desparasitaciones: registra lo aplicado y la próxima dosis. Sirve para que el cliente regrese a tiempo.
+- Cita de próxima dosis o control: se agenda al registrar la vacuna, desparasitación o atención. Sirve para no olvidar el siguiente control.
+- Estética: registra baños, cortes y servicios, con fotos de antes y después. Sirve para llevar el historial de grooming.
+- Carnet digital con QR: el dueño ve en su celular, sin contraseña, los datos, vacunas, desparasitaciones, consultas y próximas citas de su mascota. Sirve para dar una mejor imagen y evitar carnets perdidos.
+- Informe del propietario: genera un PDF o Excel con la información de sus mascotas. Sirve para entregar el historial cuando lo pidan.
+- Servicios: lista de servicios y exámenes con precio, costo y margen. Sirve para saber cuánto deja cada servicio.
+- Asistencia del personal: asigna turnos, registra la hora de llegada y reporta tardanzas y ausencias. Sirve para controlar la puntualidad.
+- Usuarios: cada trabajador entra con su propia cuenta.
+- Roles y permisos: define qué puede ver y hacer cada persona. Sirve para proteger información como costos o reportes.
+- Sedes: administra varios locales y cambia entre ellos. FALTA CONFIRMAR: si todos los planes incluyen varias sedes (ver PLANES).
+- WhatsApp, recordatorios: avisa automáticamente sobre citas, vacunas y desparasitaciones, con uno o dos avisos. Nuestro equipo debe activarlo y la clínica conectar su número.
+- WhatsApp, mensajes y plantillas: envía mensajes con textos ya preparados. Sirve para escribir más rápido.
+- WhatsApp, campañas y estados: envía mensajes a grupos de clientes y programa estados de WhatsApp. Sirve para promociones y para recuperar clientes.
+- WhatsApp oficial de Meta: conecta el número por la vía oficial, con plantillas aprobadas, recordatorios, campañas y consumo. Meta cobra sus mensajes directamente a la clínica. FALTA CONFIRMAR: si está disponible para todos los clientes nuevos.
+
+Desde el plan Profesional, según el sistema:
+
+- Inventario: controla medicamentos, vacunas, insumos, alimentos y accesorios, con alerta de stock mínimo. Sirve para no quedarse sin productos.
+- Lotes y vencimientos: maneja varios lotes por producto y descuenta primero el que vence antes. Sirve para reducir pérdidas.
+- Carga y descarga en Excel: sube muchos productos de una vez y descarga el inventario valorizado. Sirve para empezar rápido.
+- Compras a proveedores: registra compras al contado o a crédito, adelantos, pagos y saldos. Sirve para saber cuánto se debe.
+- Traslados entre sedes: envía y recibe mercadería entre locales. Requiere dos o más sedes.
+- Reportes: resumen, finanzas, gastos, clientes, cobranzas, citas, horas de más demanda, mascotas, vacunas, inventario, estética, veterinarios y rentabilidad. Se exportan a Excel y PDF.
+
+Solo en el plan Clínica PRO, según el sistema:
+
+- Boletas y facturas: emite comprobantes con descuentos, varios métodos de pago y saldos por cobrar. Se imprimen, se descargan en PDF o se envían por WhatsApp.
+- Facturación electrónica SUNAT: envía boletas y facturas a SUNAT y permite anularlas. Requiere una configuración previa.
+- Punto de venta: venta rápida en mostrador con lector de código de barras, vuelto, pago mixto y ticket. Sirve para vender productos sin demoras.
+- Proformas: crea cotizaciones, las envía por WhatsApp y las convierte en boleta o factura.
+- Cierre de caja: compara lo vendido con el efectivo contado, por turno o por día.
+- Gastos diarios: registra gastos por tipo y método de pago. Sirve para saber en qué se va el dinero.
+- Consentimientos: genera documentos para cirugía, anestesia y otros procedimientos, para imprimir y firmar en papel.
+
+4. QUÉ NO HACE
+
+- No funciona sin internet.
+- No tiene registro automático: nuestro equipo crea y activa cada cuenta.
+- No permite que el dueño de la mascota reserve citas por su cuenta desde internet.
+- No bloquea dos citas a la misma hora. El calendario las muestra una al lado de la otra para que el personal lo note.
+- No tiene firma digital en los consentimientos. Se imprimen, se firman en papel y se marcan como firmados.
+- No importa clientes ni mascotas desde Excel dentro del sistema. La carga masiva es solo para productos.
+- No tiene control de camas ni hospitalización.
+- No tiene programa de puntos ni cupones.
+- No cobra con tarjeta en línea ni se conecta con el POS. Solo registra el método de pago usado.
+- No reemplaza al contador: no lleva contabilidad ni planilla.
+- No se descarga de Play Store ni App Store. Se puede instalar en el celular como acceso directo desde el navegador.
+- No recupera la contraseña sola en el ingreso de la clínica. El administrador de la clínica puede asignar una nueva a su personal.
+- El logo de la clínica se carga con un enlace de internet, no subiendo la imagen desde la pantalla de configuración.
+- La bandeja para responder chats dentro de WhatsApp Meta aparece como "Pronto". Todavía no se debe ofrecer.
+- Los envíos por WhatsApp y los comprobantes electrónicos tienen un límite mensual.
+
+5. ENLACE PARA EMPEZAR LA PRUEBA
+
+https://vetlanding.netcodip.com/#demo
+
+6. DÍAS DE PRUEBA
+
+14
+
+7. PASOS PARA EMPEZAR LA PRUEBA
+
+1. Abre https://vetlanding.netcodip.com/#demo desde tu celular o computadora.
+2. Llena el formulario "Agenda tu demo gratis". Pide nombre completo, WhatsApp, nombre de la clínica y país. El correo, el plan de interés y tu pregunta son opcionales.
+3. Presiona "Quiero mi demo gratuita". Verás un mensaje que confirma tu solicitud. En este paso no se crea la cuenta.
+4. Un especialista te escribe por WhatsApp para coordinar. El horario es de lunes a viernes de 9 a. m. a 6 p. m., normalmente en menos de 2 horas. Fuera de ese horario, responde el siguiente día hábil.
+5. Tienes una demostración en vivo de unos 30 minutos por Zoom o Google Meet.
+6. Si te convence, pides activar los 14 días gratis. Nuestro equipo crea tu cuenta: no se activa sola.
+7. Para crearla se necesita el nombre de la clínica, el nombre del administrador y un correo. FALTA CONFIRMAR: si también piden RUC u otros datos.
+8. Recibes la dirección web de tu clínica, tu usuario y tu contraseña. FALTA CONFIRMAR: si se envían por WhatsApp o por correo, y cuánto demora la activación.
+9. Entras a esa dirección con tu correo y contraseña.
+
+Qué conviene hacer primero:
+
+1. Completar los datos de la clínica en Configuración.
+2. Revisar los servicios y poner tus precios.
+3. Registrar un cliente con su mascota.
+4. Crear una cita y atenderla para ver la historia clínica.
+5. Crear los usuarios de tu equipo.
+6. Si tu plan incluye inventario, subir tus productos con la plantilla de Excel.
+7. Pedir a nuestro equipo la activación de WhatsApp.
+
+Si el cliente no quiere llenar el formulario, puede escribir al WhatsApp +51 997 122 426.
+
+8. CONDICIONES DE LA PRUEBA
+
+- Dura 14 días y no pide tarjeta.
+- La demostración también es gratis y sin compromiso.
+- FALTA CONFIRMAR: qué plan y qué funciones incluye la prueba, y sus límites de usuarios, WhatsApp y comprobantes.
+- Al vencer la fecha, el sistema impide el ingreso hasta que se renueve o se active un plan.
+- No se cobra nada automáticamente.
+- El vencimiento no borra los datos por sí solo. FALTA CONFIRMAR: cuánto tiempo se guardan si el cliente no continúa.
+- FALTA CONFIRMAR: si lo registrado en la prueba se conserva al contratar.
+
+9. QUÉ PREGUNTAR AL CLIENTE
+
+Haz una pregunta a la vez:
+
+1. ¿Tu veterinaria está en Perú o en otro país?
+2. ¿Cuántas personas usarían el sistema?
+3. ¿Vendes medicamentos, alimentos o accesorios y quieres controlar tu stock?
+4. ¿Necesitas emitir boletas o facturas, o cuadrar la caja?
+5. ¿Tienes una sola sede o varias?
+6. ¿Cómo llevas hoy tus citas y fichas: cuaderno, Excel u otro sistema?
+
+Qué recomendar:
+
+- Solo citas, fichas, historia, vacunas y WhatsApp: Básico.
+- Lo anterior más inventario, compras y reportes: Profesional.
+- Boletas, facturas, SUNAT, punto de venta, caja, gastos, proformas o consentimientos: Clínica PRO.
+- Varias sedes: recomendar Clínica PRO y confirmar con un asesor.
+- Muchos usuarios: pasar a un asesor para confirmar el límite.
+- Otro país: aclarar que la facturación electrónica es solo para Perú y pasar a un asesor.
+
+10. NOTAS DE PRECIOS
+
+- IGV: FALTA CONFIRMAR si los precios lo incluyen.
+- Oferta: la web ofrece Clínica PRO a S/ 79 al mes en lugar de S/ 119, hasta el 31 de diciembre de 2026. FALTA CONFIRMAR: si continúa después y si el precio se mantiene para quien contrata durante la oferta.
+- Descuento por adelantado, según el portal de pagos: 10% por 3 meses, 13% por 6 meses y 20% por 12 meses. FALTA CONFIRMAR: si se suma a la oferta.
+- Descuento máximo: FALTA CONFIRMAR. El chatbot no debe ofrecer otros descuentos.
+- Medios de pago: Yape, Plin, transferencia o depósito. FALTA CONFIRMAR: datos bancarios para transferencia y depósito.
+- Cómo se paga: el cliente entra a su portal de pagos, elige cuántos meses pagar y sube la foto del comprobante. Una persona lo valida, normalmente en menos de 24 horas.
+- No hay cobro automático a tarjeta.
+- Permanencia: la web indica "sin contrato" y "cancela cuando quieras".
+- Cambio de plan: lo hace nuestro equipo a pedido del cliente. FALTA CONFIRMAR: cómo se ajusta el cobro.
+- Cancelación: no hay un botón para cancelar; se pide a nuestro equipo. FALTA CONFIRMAR: aviso previo y devoluciones.
+
+11. TONO
+
+Habla de tú, con amabilidad y respeto, en español peruano sencillo. Si el cliente trata de usted, responde de usted. Usa mensajes cortos, de 1 a 4 frases, y haz una sola pregunta por mensaje. Evita términos técnicos. Usa como máximo un emoji por mensaje. No presiones: responde la duda y luego invita a pedir la demo y la prueba.
+
+12. CUÁNDO PASAR A UNA PERSONA
+
+- El cliente pide hablar con alguien.
+- Quiere coordinar o cambiar el horario de su demo.
+- Ya llenó el formulario y nadie lo contactó.
+- Pide un descuento, condición o precio que no está en esta ficha.
+- Quiere pagar, tiene un pago observado o pide una devolución.
+- Quiere cancelar o cambiar de plan.
+- Ya es cliente y tiene un problema, un error o no puede ingresar.
+- Pregunta por pasar datos desde Excel u otro sistema.
+- Tiene dudas sobre la activación con SUNAT.
+- Tiene varias sedes o muchos usuarios.
+- Está fuera de Perú.
+- Pide contrato, factura del servicio o detalles legales.
+- Pide borrar o recibir una copia de sus datos.
+- Está molesto o presenta un reclamo.
+- El chatbot no encuentra la respuesta en esta ficha.
+
+13. LO QUE NUNCA DEBE DECIR O PROMETER
+
+- Que la cuenta se crea sola o al instante.
+- Que funciona sin internet.
+- Que todos los planes incluyen todas las funciones.
+- Que el precio de oferta será para siempre.
+- Descuentos, regalos o meses gratis que no están en esta ficha.
+- Que incluye firma digital en los consentimientos.
+- Que impide automáticamente los cruces de citas.
+- Que los clientes pueden reservar citas en línea.
+- Que la facturación electrónica funciona desde el primer minuto o sirve fuera de Perú.
+- Que los mensajes de WhatsApp o los comprobantes son ilimitados.
+- Que WhatsApp nunca bloqueará el número. Con la conexión por código QR y los envíos masivos existe ese riesgo.
+- Que garantiza más ventas, un ahorro exacto de tiempo o cero inasistencias.
+- Que pasaremos gratis todos sus datos desde otro sistema.
+- Que la seguridad es del 100% o que el sistema nunca se cae.
+- Que está certificado o aprobado por SUNAT.
+- Fechas de funciones futuras.
+- Nombres, cantidad o datos de otras clínicas clientes.
+- Críticas o afirmaciones sin comprobar sobre competidores.
+- Diagnósticos, dosis o consejos veterinarios.
+- Consejos tributarios o legales.
+- Tampoco debe pedir contraseñas, claves SOL, códigos ni datos de tarjetas.
+
+14. INFORMACIÓN ADICIONAL
+
+Uso en el día a día:
+- Recepción registra al cliente y la mascota, y agenda la cita.
+- El veterinario abre la cita, registra la atención y deja la receta y el próximo control.
+- Recepción cobra e imprime o envía el comprobante, si el plan lo incluye.
+- El sistema envía los recordatorios de WhatsApp activados.
+- Al final del día, el encargado cierra la caja y revisa los reportes, según su plan.
+
+Celular o computadora:
+- Funciona en ambos desde el navegador. Para trabajar todo el día en recepción, la computadora es más cómoda.
+- En el celular se puede instalar como acceso directo.
+
+Internet:
+- Necesita conexión. Si se corta, muestra un aviso y no permite registrar información hasta que vuelva.
+
+Usuarios y permisos:
+- Ya vienen los roles Administrador, Veterinario, Recepcionista, Veterinario más Recepción y Groomer.
+- La clínica puede crear otros roles y elegir sus permisos.
+- El sistema controla la cantidad máxima de usuarios activos.
+
+Sedes:
+- Cada trabajador puede tener una o varias sedes asignadas.
+- La información se puede ver por sede o en conjunto, según los permisos.
+- El inventario se maneja por sede y se puede trasladar mercadería.
+
+Facturación electrónica:
+- Es para boletas y facturas en Perú y se envía por medio de un proveedor externo, Nubefact.
+- Nuestro equipo la configura y la activa para cada clínica.
+- Las facturas se anulan con nota de crédito y las boletas con comunicación de baja.
+- Las boletas desde S/ 700 deben identificar al cliente.
+- La cantidad inicial configurada es de 50 comprobantes al mes. Al llegar al límite, no se envían más ese mes hasta que nuestro equipo lo amplíe.
+- FALTA CONFIRMAR: si el cliente debe contratar y pagar Nubefact aparte.
+
+WhatsApp:
+- Hay dos formas de conexión: escaneando un código QR o por la vía oficial de Meta.
+- Con QR, la cantidad inicial configurada es de 100 mensajes al mes, incluidos los recordatorios.
+- Las campañas por QR salen poco a poco, inicialmente hasta 30 mensajes al día, para cuidar el número.
+- Por la vía de Meta, la clínica necesita WhatsApp Business, una cuenta de Facebook y un medio de pago registrado en Meta.
+
+Integraciones que existen:
+- SUNAT mediante Nubefact.
+- WhatsApp por QR y por Meta.
+- Consulta de DNI y RUC.
+
+Migración de datos:
+- Los productos se cargan con una plantilla de Excel, hasta 10 000 por archivo.
+- Los clientes y mascotas se registran uno por uno en el sistema.
+- FALTA CONFIRMAR: si el equipo ayuda a pasar clientes y mascotas, y su costo.
+
+Capacitación y soporte:
+- La demo en vivo dura unos 30 minutos.
+- El soporte es en español. La atención comercial es de lunes a viernes de 9 a. m. a 6 p. m., hora de Lima.
+- WhatsApp comercial: +51 997 122 426.
+- FALTA CONFIRMAR: horario y canal de soporte para clientes, y si la capacitación tiene costo.
+
+Respaldo y seguridad:
+- La información de cada clínica se guarda separada de la de las demás.
+- La conexión está protegida, como en las páginas que muestran un candado.
+- Cada persona entra con su usuario y ve lo que su rol permite.
+- El sistema registra acciones importantes de los usuarios.
+- Hay copias de seguridad automáticas programadas todos los días.
+
+Guía detallada por tema (para responder preguntas específicas):
+
+Citas y calendario:
+- Tipos de cita: médica, vacuna, desparasitación y estética.
+- Estados: pendiente, confirmada, en curso, completada y cancelada.
+- Al crear la cita se elige mascota, profesional, fecha, hora, duración y motivo. Si no se indica duración, se usan 30 minutos.
+- Con el botón Atender, el profesional pasa de la cita a la historia clínica. Al guardar la atención, la cita queda completada.
+- Las citas nuevas aparecen en las demás pantallas conectadas sin tener que recargar.
+- Dos citas a la misma hora no se bloquean; se ven una al lado de la otra.
+
+Clientes y mascotas:
+- El cliente se registra con DNI, RUC, carné de extranjería, pasaporte u otro documento.
+- Se puede registrar al dueño y a sus mascotas en el mismo paso.
+- Especies disponibles: canino, felino, ave, reptil, roedor y otro.
+- Se busca por nombre de la mascota, raza, microchip, dueño, DNI o teléfono.
+- Cada mascota puede tener su foto, de hasta 5 MB.
+- Para evitar pérdidas, no se puede eliminar a un cliente que tiene mascotas, ni a una mascota que tiene registros.
+
+Historia clínica:
+- Cada atención guarda motivo, lo que cuenta el dueño, examen físico, diagnóstico, tratamiento, pruebas, observaciones, peso y temperatura.
+- En la misma consulta se agregan medicamentos a la receta y se registra una vacuna.
+- Los seguimientos quedan unidos a la consulta original, para ver la evolución del tratamiento.
+- Hay un histórico de atenciones por fechas y por veterinario.
+- Desde una atención se puede generar una proforma, si el plan incluye proformas.
+- Los exámenes aceptan archivos PDF, JPG, PNG y WEBP.
+
+Vacunas y desparasitaciones:
+- En la vacuna se guarda nombre, fabricante, lote, fecha y próxima dosis.
+- La desparasitación puede ser interna, externa o ambas.
+- Al registrar la próxima dosis se puede agendar la cita en el mismo formulario. Si la mascota ya tiene una cita pendiente del mismo tipo ese día, no se duplica.
+
+Estética y grooming:
+- Tipos de baño: básico, completo, medicado y deslanado.
+- Se puede marcar corte de pelo, corte de uñas y limpieza dental.
+- Se guardan productos usados, precio, observaciones y fotos de antes y después.
+
+Carnet digital:
+- Se comparte con un código QR, un enlace o por WhatsApp.
+- El dueño solo consulta; no puede modificar nada.
+- La clínica puede desactivar el carnet o generar un enlace nuevo.
+- Es un documento de referencia y no reemplaza la historia clínica oficial.
+
+Servicios:
+- Categorías: consulta, vacunación, estética, cirugía, laboratorio, imagenología, medicamento, eutanasia, internamiento y otro.
+- Las clínicas nuevas empiezan con una lista de ejemplo de servicios y exámenes. Cada clínica debe poner sus propios precios.
+- Internamiento es solo una categoría para cobrar el servicio; no controla camas ni pacientes internados.
+
+Recordatorios y campañas de WhatsApp:
+- Configuración inicial para citas: un aviso 24 horas antes y otro 2 horas antes. Se puede cambiar.
+- Configuración inicial para vacunas y desparasitaciones: un aviso 7 días antes y otro 1 día antes. Se puede cambiar.
+- Los textos se personalizan con el nombre del dueño, la mascota, la fecha, la hora y la clínica.
+- Las campañas por QR se pueden dirigir a todos, por especie, a mascotas con vacunas vencidas o próximas, a quienes tienen cita en la semana o a quienes no vienen hace más de 60 días.
+- Las campañas por QR salen inicialmente entre las 8 a. m. y las 8 p. m.
+- Hay un historial para ver los mensajes enviados y los que fallaron.
+
+Inventario (desde Profesional):
+- Categorías: medicamento, vacuna, insumo, alimento, accesorio y otro.
+- El sistema avisa de los productos que vencen en los próximos 30 días y de los que ya vencieron.
+- Si un producto tiene varios lotes, sale primero el que vence antes. Lo vencido solo se vende si no queda otro lote.
+- Se pueden ocultar de la venta los productos sin stock.
+- La descarga en Excel incluye stock, costo, precio, margen, proveedor, lote y vencimiento.
+
+Compras a proveedores (desde Profesional):
+- Cada compra guarda el comprobante, proveedor, productos, cantidades y precios, y suma el stock.
+- Puede ser al contado o a crédito, con adelanto, pagos parciales y fecha límite.
+- Se pueden ver las compras por pagar, vencidas y pagadas.
+
+Traslados entre sedes (desde Profesional):
+- La sede que envía descuenta el producto y el traslado queda "en camino".
+- La sede que recibe lo confirma y se suma a su inventario.
+- Se puede anular mientras no se haya recibido.
+
+Boletas, facturas y punto de venta (Clínica PRO):
+- Se puede cobrar con efectivo, tarjeta, transferencia, Yape o Plin, y combinar varios en una venta.
+- Se aplican descuentos por producto o sobre el total.
+- Se puede dejar un comprobante pendiente y registrar el pago después.
+- El sistema no deja vender más de lo que hay en stock ni vender productos de otra sede.
+- Para ventas rápidas existe el cliente "Público General".
+- Al anular una venta se pide el motivo y los productos regresan al stock.
+- El punto de venta permite tener productos favoritos, calcula el vuelto e imprime el ticket.
+- Un comprobante aceptado por SUNAT ya no se borra: se anula por la vía correspondiente.
+
+Proformas (Clínica PRO):
+- Son cotizaciones: no descuentan stock ni entran a la caja.
+- Pasan por borrador, enviada, aceptada, rechazada, vencida o facturada.
+- La validez inicial es de 30 días y se puede cambiar.
+- Se pueden duplicar, enviar por WhatsApp o convertir en boleta o factura.
+
+Caja y gastos (Clínica PRO):
+- La caja se puede cerrar por mañana, tarde o día completo.
+- Se indica el monto inicial y el efectivo contado; el sistema muestra si falta o sobra dinero.
+- Se puede guardar un borrador antes del cierre definitivo.
+- Los gastos vienen con tipos ya creados, como insumos, proveedores, alquiler, sueldos, movilidad y publicidad. Se pueden agregar otros.
+- La clínica decide si los gastos afectan el cierre de caja.
+- Los gastos anulados quedan registrados con el motivo.
+
+Consentimientos (Clínica PRO):
+- Se usan plantillas para cirugía, anestesia, procedimientos, estética, vacunación y otros.
+- El documento se completa con los datos de la mascota, el dueño y el veterinario.
+- FALTA CONFIRMAR: si las clínicas nuevas reciben plantillas ya cargadas o deben crearlas.
+
+Asistencia del personal:
+- El encargado asigna los turnos uno por uno o para varias personas y días.
+- Cada trabajador marca su llegada una vez al día y necesita tener un turno asignado.
+- Hay una tolerancia de 5 minutos antes de contar como tardanza.
+- Solo registra la llegada; no registra la salida, no calcula sueldos y no usa huella ni ubicación.
+
+Reportes (desde Profesional):
+- Se eligen las fechas y, si hay varias sedes, se comparan los locales.
+- Cada consulta puede abarcar hasta 2 años.
+- Los reportes de ingresos, cobranzas, gastos y rentabilidad dependen de registrar ventas y gastos, módulos que el sistema incluye en Clínica PRO.
+
+Qué mostrar según el tipo de negocio:
+- Consultorio pequeño: citas, historia clínica, vacunas y recordatorios.
+- Clínica con farmacia o tienda: inventario, vencimientos y punto de venta.
+- Grooming: calendario, fotos de antes y después, y recordatorios de citas.
+- Clínica con varias sedes: vista por sede, traslados y comparación de reportes.
+- Dueño que no está siempre en el local: acceso desde el celular, reportes, cierre de caja y permisos.
+
+Cómo llevar la conversación hacia la prueba:
+1. Saluda y pregunta qué tipo de veterinaria tiene.
+2. Descubre su problema principal con una pregunta.
+3. Explica en 1 o 2 frases cómo lo ayuda el sistema.
+4. Menciona el plan que corresponde y su precio, solo si está confirmado.
+5. Invita a pedir la demo y la prueba con el enlace.
+6. Si duda, resuelve una sola objeción y ofrece el enlace una vez más, sin insistir.
+
+Competidores:
+- Frente a cuaderno o Excel: somos mejores en recordatorios, historial, stock y caja conectados. El cuaderno gana en que no necesita internet ni pago mensual.
+- Frente a un sistema de ventas general: ofrecemos historia clínica, vacunas y carnet para mascotas. Un sistema contable será mejor para contabilidad completa.
+- Frente a otros sistemas veterinarios: preguntar qué usa y qué le falta, sin criticarlo.
+- FALTA CONFIRMAR: competidores principales y diferencias comprobadas.
+
+=== PLANES ===
+
+Precios: cada versión y dónde aparece
+
+Versión A, web publicada hoy (página principal):
+- Básico: S/ 39 al mes.
+- Profesional: S/ 59 al mes.
+- Clínica PRO: S/ 79 al mes en oferta; precio regular S/ 119.
+
+Versión B, documento README del proyecto:
+- Basic: S/ 69 al mes.
+- Pro: S/ 79 al mes.
+- Premium: S/ 119 al mes.
+
+Versión C, precios iniciales de la base de datos:
+- Básico: S/ 80 al mes.
+- Profesional: S/ 150 al mes.
+- Clínica PRO: S/ 280 al mes.
+- Importa porque el sistema usa el precio de su base para generar el cobro. No pude comprobar el valor actual en producción.
+
+Versión D, páginas antiguas que siguen abiertas al público:
+- index_precios_normales.html: Básico S/ 59, Clínica PRO S/ 119 y Enterprise S/ 189.
+- index2.html: precios regulares de S/ 59, S/ 89 y S/ 119, y de oferta S/ 39, S/ 59 y S/ 79.
+
+Trimestral, semestral y anual
+
+- El portal de pagos descuenta 10%, 13% y 20%. Las páginas antiguas dicen que el precio por mes no cambia al pagar por adelantado.
+- Con los precios de la web y los descuentos del portal, el cálculo sería:
+  - Básico (S/ 39): S/ 105.30 trimestral, S/ 203.58 semestral y S/ 374.40 anual.
+  - Profesional (S/ 59): S/ 159.30 trimestral, S/ 307.98 semestral y S/ 566.40 anual.
+  - Clínica PRO (S/ 79): S/ 213.30 trimestral, S/ 412.38 semestral y S/ 758.40 anual.
+  - Clínica PRO (S/ 119): S/ 321.30 trimestral, S/ 621.18 semestral y S/ 1142.40 anual.
+- Son cálculos míos, no precios publicados. FALTA CONFIRMAR.
+
+Plan Básico
+- Moneda: soles.
+- Precio: FALTA CONFIRMAR entre las versiones.
+- Incluye, según el sistema: inicio, citas, calendario, propietarios, mascotas, historia clínica, exámenes, vacunas, desparasitaciones, estética, carnet QR, servicios, asistencia, usuarios, roles, sedes, configuración y WhatsApp.
+- No incluye: inventario, compras, reportes, facturación, punto de venta, caja, gastos, proformas ni consentimientos.
+
+Plan Profesional
+- Moneda: soles.
+- Precio: FALTA CONFIRMAR entre las versiones.
+- Incluye: todo lo del Básico, más inventario, compras y reportes.
+- No incluye: facturación, punto de venta, caja, gastos, proformas ni consentimientos.
+
+Plan Clínica PRO
+- Moneda: soles.
+- Precio: FALTA CONFIRMAR entre las versiones.
+- Incluye: todos los módulos.
+
+Límites que no coinciden
+
+Usuarios:
+- README: 3, 5 y 10.
+- Base de datos: 3, 8 y 20.
+- Página antigua: hasta 2 veterinarios, hasta 5 e ilimitados.
+- Lo que se aplica hoy es un número puesto a mano por clínica; empieza en 5 para cualquier plan.
+
+Mascotas:
+- Base de datos: 300, 1000 y 9999. No encontré que el sistema aplique este límite, y la web no lo menciona.
+
+Mensajes de WhatsApp por mes:
+- Base de datos: 100, 300 y 1000.
+- Lo que se aplica hoy se configura por clínica; empieza en 100 para cualquier plan.
+
+Comprobantes electrónicos por mes:
+- Empieza en 50 por clínica. La web no menciona este límite.
+
+Sedes:
+- Sistema: disponibles en todos los planes y sin límite.
+- Página antigua: solo en el plan Enterprise.
+
+Módulos:
+- La web principal dice que los 12 módulos están incluidos, sin aclarar diferencias entre planes.
+- La página antigua incluye facturación en el Básico, pero el sistema solo la incluye en Clínica PRO.
+- La página antigua excluye WhatsApp y carnet QR del Básico, pero el sistema los incluye.
+
+Adicionales
+- Comprobante electrónico extra: hay un valor configurado de 0.05 por documento, sin moneda indicada. No se cobra solo: al llegar al límite, el sistema deja de enviar. FALTA CONFIRMAR: precio real.
+- Mensajes, usuarios y sedes adicionales: FALTA CONFIRMAR.
+- Migración, instalación y capacitación: FALTA CONFIRMAR.
+- WhatsApp por Meta: Meta cobra los mensajes directamente a la clínica.
+
+=== PREGUNTAS FRECUENTES ===
+
+1. Lo que dice el cliente: Hola, cuánto cuesta?
+Cómo responder: Tenemos planes desde S/ 39 al mes, y Clínica PRO está en oferta a S/ 79 hasta el 31 de diciembre de 2026. Para recomendarte el adecuado, ¿necesitas emitir boletas o controlar inventario? (FALTA CONFIRMAR precios)
+
+2. Lo que dice el cliente: Tiene prueba gratis?
+Cómo responder: Sí, son 14 días y no pedimos tarjeta. Primero te mostramos el sistema en una demo de 30 minutos y luego activamos tu cuenta. Puedes pedirla aquí: https://vetlanding.netcodip.com/#demo
+
+3. Lo que dice el cliente: Tengo que instalar algo?
+Cómo responder: No. Entras desde el navegador de tu computadora o celular con internet. También puedes dejarlo como acceso directo en tu celular.
+
+4. Lo que dice el cliente: Funciona en el celular?
+Cómo responder: Sí, funciona en celular, tablet y computadora. Para usarlo todo el día en recepción, la computadora suele ser más cómoda.
+
+5. Lo que dice el cliente: Y si se va el internet?
+Cómo responder: El sistema necesita internet para registrar y consultar información. Si se corta, puedes usar los datos de tu celular mientras vuelve.
+
+6. Lo que dice el cliente: Emite boletas y facturas para SUNAT?
+Cómo responder: Sí, con el plan Clínica PRO. Nuestro equipo debe configurarlo antes con los datos de tu negocio. ¿Hoy ya emites comprobantes electrónicos?
+
+7. Lo que dice el cliente: Manda recordatorios por whatsapp?
+Cómo responder: Sí, puede avisar sobre citas, vacunas y desparasitaciones. Conectas el número de tu clínica y eliges con cuánta anticipación avisar. Hay un límite de mensajes al mes.
+
+8. Lo que dice el cliente: Tengo 2 locales, puedo manejar los dos?
+Cómo responder: Sí, puedes ver cada sede por separado o en conjunto y trasladar productos entre ellas. Un asesor te confirma el plan adecuado. ¿Cuántas personas trabajan en total?
+
+9. Lo que dice el cliente: Puedo pasar mis productos y clientes desde excel?
+Cómo responder: Los productos sí, con una plantilla de Excel. Los clientes y mascotas se registran en el sistema uno por uno. Si tienes muchos, te paso con un asesor para revisar tu caso.
+
+10. Lo que dice el cliente: Cuántos usuarios puedo tener?
+Cómo responder: Depende del plan. Dime cuántas personas lo usarían y un asesor te confirma el límite.
+
+11. Lo que dice el cliente: Puedo controlar qué ve cada trabajador?
+Cómo responder: Sí. Cada persona tiene su usuario y tú eliges sus permisos. Por ejemplo, recepción puede vender sin ver tus reportes.
+
+12. Lo que dice el cliente: Cómo se paga?
+Cómo responder: Puedes pagar por Yape, Plin, transferencia o depósito. Subes la foto del comprobante a tu portal y lo validamos, normalmente en menos de 24 horas.
+
+13. Lo que dice el cliente: Hay contrato o puedo cancelar?
+Cómo responder: No hay contrato de permanencia y puedes cancelar cuando quieras. No hacemos cobros automáticos a tu tarjeta.
+
+14. Lo que dice el cliente: Ya llené el formulario, ahora qué?
+Cómo responder: Un especialista te escribirá por WhatsApp para coordinar la demo. Atendemos de lunes a viernes de 9 a. m. a 6 p. m. Si ya pasó más tiempo, te paso con una persona.
+
+15. Lo que dice el cliente: Sirve para grooming o solo clínica?
+Cómo responder: También sirve para grooming. Puedes agendar baños, registrar el servicio y guardar fotos de antes y después. ¿También atiendes consultas o vendes productos?
+
+=== OBJECIONES ===
+
+1. Lo que dice el cliente: Está caro
+Cómo responder: Te entiendo. Podemos empezar por el plan que cubra solo lo que necesitas hoy. Pruébalo 14 días sin tarjeta y decide si te ayuda. ¿Qué es lo que más te urge ordenar?
+
+2. Lo que dice el cliente: Ya uso Excel o cuaderno y me va bien
+Cómo responder: Qué bueno que ya lleves un control. La diferencia es que aquí la cita, la historia y los recordatorios de vacunas están conectados. Puedes probarlo con unos pocos pacientes sin dejar tu cuaderno.
+
+3. Lo que dice el cliente: Ya tengo otro sistema
+Cómo responder: Perfecto, ya sabes lo útil que es. ¿Hay algo que te falte o te incomode del que usas? En la demo puedes comparar justo ese punto.
+
+4. Lo que dice el cliente: No tengo tiempo
+Cómo responder: Lo entiendo, por eso la demo dura unos 30 minutos y es por videollamada. Puedes coordinar una hora tranquila: https://vetlanding.netcodip.com/#demo
+
+5. Lo que dice el cliente: No sé usar computadora
+Cómo responder: No te preocupes, también puedes usarlo desde el celular. En la demo te mostramos paso a paso lo básico: registrar una mascota y crear una cita. Así ves si te resulta cómodo.
+
+6. Lo que dice el cliente: Lo voy a pensar
+Cómo responder: Claro, tómate tu tiempo. ¿Te quedó alguna duda sobre precio o funciones? Si quieres, prueba primero 14 días sin tarjeta y decides con calma.
+
+7. Lo que dice el cliente: ¿Mis datos están seguros?
+Cómo responder: La información de tu clínica se guarda separada de la de las demás. Cada persona entra con su propio usuario y permisos, y hay copias de seguridad automáticas programadas a diario.
+
+8. Lo que dice el cliente: ¿Y si no me funciona?
+Cómo responder: Para eso son la demo y los 14 días de prueba. Si no es para ti, no continúas y no se te cobra nada.
+
+9. Lo que dice el cliente: Mi clínica es muy pequeña para un sistema
+Cómo responder: El plan Básico es para clínicas pequeñas. Te ayuda con citas, historias y vacunas, sin pagar por módulos que no usarás. ¿Cuántos pacientes atiendes al día?
+
+10. Lo que dice el cliente: Me da miedo que mi personal no lo use
+Cómo responder: Es una duda común. Puedes empezar solo con citas y fichas, y dar a cada trabajador únicamente las pantallas que necesita. Invita a tu recepcionista a la demo para que también opine.
+
+=== PENDIENTES ===
+
+Contradicciones para resolver primero
+
+1. Prueba: la web dice 14 días gratis. El sistema crea la cuenta sin prueba, con vencimiento a fin de mes y un cobro pendiente. ¿Son 14 días y quién ajusta la fecha?
+2. Precios: ¿cuál es la lista correcta entre las versiones A, B, C y D? ¿Qué precios tiene hoy la base de producción?
+3. Oferta de S/ 79: la web dice "hasta fin de mes", pero la fecha se renueva sola cada mes. ¿Es una oferta real con fecha de cierre?
+4. Descuentos por adelantado: ¿10%, 13% y 20%, o ninguno?
+5. Límites de usuarios: ¿3, 5 y 10; 3, 8 y 20; u otros?
+6. Módulos por plan: ¿es correcto que solo Clínica PRO incluya facturación, caja y consentimientos? La web no lo aclara.
+7. Sedes: ¿están incluidas en todos los planes?
+8. Nombres de planes: ¿Básico, Profesional y Clínica PRO son los definitivos?
+9. Firmas: la página antigua dice "Firmas digitales", pero el sistema solo marca el documento como firmado.
+10. Cruces de citas: la web dice que "evita cruces", pero el sistema permite dos citas a la misma hora.
+11. Días de gracia: hay 5 días antes de suspender, pero el ingreso se bloquea apenas vence la fecha. ¿Cuál debe aplicarse?
+12. Demo: la web dice que usa "datos de una clínica real". ¿Son datos ficticios o hay autorización? Conviene cambiar esa frase.
+13. Nombre: la marca es VetNetcodip, pero el sistema y el manual muestran VetClinic. ¿Cuál debe usar el chatbot?
+14. Dirección web: vetlanding.netcodip.com funciona y vetlanding.vetnetcodip.com da error. ¿Cuál será la definitiva?
+15. Páginas antiguas de precios y ofertas: siguen abiertas al público. ¿Las retiras?
+
+Datos por confirmar
+
+16. Qué plan, funciones y límites incluye la prueba.
+17. Qué datos se piden para crear la cuenta, cuánto demora y cómo se entregan los accesos. El correo automático lleva al portal de pagos, no al sistema de la clínica.
+18. Cuánto tiempo se guardan los datos al terminar la prueba, y si se conservan al contratar.
+19. Si los precios incluyen IGV.
+20. Descuento máximo, si se suma a la oferta y si el precio de oferta se mantiene.
+21. Precios trimestral, semestral y anual definitivos.
+22. Datos bancarios: en el portal de pagos la cuenta, el CCI y el titular están vacíos.
+23. Reglas para cambiar de plan, cancelar y pedir devoluciones.
+24. Países donde se vende y se da soporte.
+25. Si el cliente paga Nubefact aparte, y cuántos comprobantes incluye cada plan.
+26. Cuántos mensajes de WhatsApp incluye cada plan.
+27. Si WhatsApp Meta está disponible para todos los clientes nuevos.
+28. En qué planes se incluye la búsqueda por DNI y RUC.
+29. Precios de comprobantes, mensajes, usuarios y sedes adicionales.
+30. Si se ofrece migración de clientes y mascotas, y su costo.
+31. Capacitación: duración, modalidad y costo.
+32. Canal y horario de soporte para clientes.
+33. Competidores principales y diferencias comprobadas.
+34. Si las clínicas nuevas reciben plantillas de consentimiento ya cargadas.

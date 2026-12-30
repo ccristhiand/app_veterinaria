@@ -46,6 +46,7 @@ const desparasitacionesRoutes = require('./routes/desparasitaciones.routes');
 const sedesRoutes             = require('./routes/sedes.routes');   // ← NUEVO
 const asistenciaRoutes        = require('./routes/asistencia.routes'); // ← NUEVO
 const integracionRoutes       = require('./routes/integracion.routes');
+const informesMedicosRoutes   = require('./routes/informes-medicos.routes');
 const examenesRoutes          = require('./routes/examenes.routes');   // ← NUEVO: exámenes en atenciones/seguimientos
 const proformasRoutes         = require('./routes/proformas.routes');  // ← NUEVO: proformas / cotizaciones
 const puntoVentaRoutes        = require('./routes/punto-venta.routes'); // ← NUEVO: punto de venta
@@ -190,6 +191,7 @@ app.use(`${API}/mascotas`,         mascotaRoutes);
 app.use(`${API}/mascotas`,         mascotaFotoRoutes);        // ← NUEVO: /mascotas/:id/foto
 app.use(`${API}/citas`,            citaRoutes);
 app.use(`${API}/historia`,         historiaRoutes);
+app.use(`${API}/historia`,         informesMedicosRoutes);    // ← v34: /historia/:id/informes
 app.use(`${API}/inventario/compras`, comprasRoutes);         // ← antes de /inventario (choca con /:id)
 app.use(`${API}/inventario/traslados`, trasladosRoutes);     // ← v32, también antes de /inventario
 app.use(`${API}/inventario`,       inventarioRoutes);

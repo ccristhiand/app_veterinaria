@@ -15,7 +15,7 @@ router.use(authenticate);
 
 /** WHERE de la lista según los filtros de la pantalla (lo usan la lista y el Excel). */
 function filtrosLista(req) {
-  const { categoria, bajo, search, vencimiento } = req.query;
+  const { categoria, bajo, search, vencimiento, existencias } = req.query;
   let where  = 'WHERE 1=1';
   const params = [];
 
@@ -33,7 +33,12 @@ function filtrosLista(req) {
   } else if (vencimiento === 'sin') {
     where += ' AND i.fecha_vencimiento IS NULL';
   }
-  return { where, params };
+  // Existencias: 'con' = con stock · 'sin' = agotados · nada = todos
+  const sinExistencias = where;
+  const condExistencias = existencias === 'con' ? 'i.cantidad > 0'
+    : existencias === 'sin' ? 'i.cantidad <= 0' : null;
+  if (condExistencias) where += ` AND ${condExistencias}`;
+  return { where, params, sinExistencias, condExistencias };
 }
 
 // ── GET /api/v1/inventario ────────────────────────────────────────
@@ -42,7 +47,7 @@ router.get('/', async (req, res, next) => {
     const { page = 1, limit = 50 } = req.query;
     const limitN  = Math.min(parseInt(limit) || 50, 500);
     const offsetN = (Math.max(parseInt(page) || 1, 1) - 1) * limitN;
-    let { where, params } = filtrosLista(req);
+    let { where, params, sinExistencias, condExistencias } = filtrosLista(req);
     // v33: con el check de la clínica, la búsqueda para vender (?venta=1) no trae los "Terminados" (stock 0)
     const ocultar = await ocultarTerminados(req);
     if (ocultar && req.query.venta === '1') where += ' AND i.cantidad > 0';
@@ -77,10 +82,24 @@ router.get('/', async (req, res, next) => {
       params
     );
 
+    // ?resumen=1 (pantalla Inventario): tarjetas de TODO lo filtrado, no solo de la página visible.
+    // Stock bajo y agotados se cuentan aunque el filtro de existencias los esté ocultando.
+    let resumen;
+    if (req.query.resumen === '1') {
+      const cond = condExistencias || '1=1';
+      const [r] = await req.db.query(
+        `SELECT COALESCE(SUM(i.cantidad < i.stock_minimo),0) AS bajo,
+                COALESCE(SUM(i.cantidad <= 0),0) AS agotados,
+                COALESCE(SUM(i.categoria = 'medicamento' AND ${cond}),0) AS medicamentos,
+                COALESCE(SUM(i.categoria = 'vacuna' AND ${cond}),0) AS vacunas
+           FROM inventario i ${sinExistencias}`, params);
+      resumen = { bajo: +r.bajo, agotados: +r.agotados, medicamentos: +r.medicamentos, vacunas: +r.vacunas };
+    }
+
     return res.json({
       success: true,
       data   : rows,
-      meta   : { total, page: parseInt(page)||1, limit: limitN, pages: Math.ceil(total/limitN), ocultar_terminados: ocultar },
+      meta   : { resumen, total, page: parseInt(page)||1, limit: limitN, pages: Math.ceil(total/limitN), ocultar_terminados: ocultar },
     });
   } catch (err) { next(err); }
 });

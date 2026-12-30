@@ -337,7 +337,7 @@ function filtrar() {
           <button class="vlink" onclick="abrirEditar(${s.id})"
             style="font-size:.74rem;color:var(--sky)">✏️ Editar</button>
           <span style="color:var(--line)">·</span>
-          <button class="vlink" onclick="toggleServicio(${s.id},'${esc(s.nombre)}',${s.activo})"
+          <button class="vlink" onclick="toggleServicio(${s.id},${jsArg(s.nombre)},${s.activo})"
             style="font-size:.74rem;color:${s.activo?'#e11d48':'#15803d'}">
             ${s.activo ? 'Desactivar' : 'Activar'}
           </button>

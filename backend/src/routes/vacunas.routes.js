@@ -7,6 +7,8 @@ const { auditLog, auditMiddleware, auditAuth } = require('../middlewares/audit.m
 const { leerCitaProxima, crearCitaProxima, enlazarCita, avisarCitaNueva, textoCita, selectCita } = require('../services/cita-proxima.service');
 
 
+const { sqlViva, bloqueoFallecida } = require('../services/mascota.service');
+
 const router = Router();
 router.use(authenticate);
 
@@ -22,7 +24,7 @@ router.get('/', async (req, res, next) => {
                WHERE 1=1`;
     const params = [];
     if (mascota_id) { sql += ' AND v.mascota_id = ?'; params.push(mascota_id); }
-    if (proximas)   { sql += ' AND v.proxima_dosis BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)'; }
+    if (proximas)   { sql += ' AND v.proxima_dosis BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)' + await sqlViva(req); }
     sql += ' ORDER BY v.fecha_aplicacion DESC';
     const rows = await req.db.query(sql, params);
     return res.json({ success: true, data: rows });
@@ -34,6 +36,8 @@ router.post('/', requirePermiso('preventivo.crear'), auditMiddleware('vacunas:cr
     const { mascota_id, cita_id, nombre, fabricante, lote, fecha_aplicacion, proxima_dosis, notas } = req.body;
     if (!mascota_id || !nombre || !fecha_aplicacion)
       return res.status(422).json({ success: false, message: 'mascota_id, nombre y fecha requeridos.' });
+    const bloqueo = await bloqueoFallecida(req, mascota_id, fecha_aplicacion);
+    if (bloqueo) return res.status(409).json(bloqueo);
     // Cita de la próxima dosis (opcional): por defecto el día de la próxima dosis
     const cp = await leerCitaProxima(req,
       req.body.cita_proxima && { fecha: proxima_dosis, ...req.body.cita_proxima },

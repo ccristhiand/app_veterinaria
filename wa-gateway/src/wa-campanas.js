@@ -16,6 +16,7 @@
 const mysql = require('mysql2/promise');
 const http  = require('http');
 const path  = require('path');
+const { sqlViva } = require('./mascotas-vivas');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const WA_GATEWAY   = process.env.WA_GATEWAY_URL  || 'http://localhost:5001';
@@ -131,7 +132,11 @@ async function verificarLimiteDiario(conn, campanaId, limiteDia) {
   };
 }
 
+// Cliente cuyas mascotas fallecieron todas: no recibe la campaña (sí el que no tiene ninguna registrada)
+const NO_SOLO_FALLECIDAS = 'AND (m.id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM mascotas mf WHERE mf.propietario_id = p.id))';
+
 async function obtenerContactosCampana(conn, campana) {
+  const viva = await sqlViva(conn);
   const nombre = `COALESCE(NULLIF(TRIM(CONCAT_WS(' ', p.nombre, p.apellido)),''), p.razon_social)`;
   const base = (joins, where, params = []) => conn.execute(
     `SELECT p.id, ${nombre} AS nombre, p.telefono,
@@ -143,25 +148,25 @@ async function obtenerContactosCampana(conn, campana) {
 
   switch (campana.segmento) {
     case 'todos':
-      return base('LEFT JOIN mascotas m ON m.propietario_id = p.id', '');
+      return base(`LEFT JOIN mascotas m ON m.propietario_id = p.id${viva}`, NO_SOLO_FALLECIDAS);
     case 'por_especie':
-      return base('JOIN mascotas m ON m.propietario_id = p.id', 'AND m.especie = ?', [campana.segmento_valor || '']);
+      return base(`JOIN mascotas m ON m.propietario_id = p.id${viva}`, 'AND m.especie = ?', [campana.segmento_valor || '']);
     case 'vacunas_vencidas':
-      return base('JOIN mascotas m ON m.propietario_id = p.id JOIN vacunas v ON v.mascota_id = m.id',
+      return base(`JOIN mascotas m ON m.propietario_id = p.id${viva} JOIN vacunas v ON v.mascota_id = m.id`,
                   'AND v.proxima_dosis < CURDATE() AND v.notificado = 0');
     case 'citas_semana':
-      return base('JOIN mascotas m ON m.propietario_id = p.id JOIN citas c ON c.mascota_id = m.id',
+      return base(`JOIN mascotas m ON m.propietario_id = p.id${viva} JOIN citas c ON c.mascota_id = m.id`,
                   "AND c.fecha_hora BETWEEN NOW() AND NOW() + INTERVAL 7 DAY AND c.estado IN ('pendiente','confirmada')");
     case 'sin_citas_60d':
-      return base('LEFT JOIN mascotas m ON m.propietario_id = p.id',
-                  `AND NOT EXISTS (SELECT 1 FROM citas c2 JOIN mascotas m2 ON m2.id = c2.mascota_id
+      return base(`LEFT JOIN mascotas m ON m.propietario_id = p.id${viva}`,
+                  `${NO_SOLO_FALLECIDAS} AND NOT EXISTS (SELECT 1 FROM citas c2 JOIN mascotas m2 ON m2.id = c2.mascota_id
                                    WHERE m2.propietario_id = p.id AND c2.fecha_hora >= NOW() - INTERVAL 60 DAY)`);
     case 'personalizado':
       // propietarios_ids viene serializado en segmento_valor como JSON
       try {
         const ids = JSON.parse(campana.segmento_valor || '[]').map(Number).filter(Number.isInteger);
         if (!ids.length) return [];
-        return base('LEFT JOIN mascotas m ON m.propietario_id = p.id', `AND p.id IN (${ids.map(() => '?').join(',')})`, ids);
+        return base(`LEFT JOIN mascotas m ON m.propietario_id = p.id${viva}`, `AND p.id IN (${ids.map(() => '?').join(',')})`, ids);
       } catch { return []; }
     default:
       return [];
@@ -319,7 +324,7 @@ async function procesarCampana(campana, conn, cfg, tenant) {
         `SELECT wcc.id, wcc.propietario_id, wcc.telefono, wcc.nombre,
                 GROUP_CONCAT(m.nombre ORDER BY m.id SEPARATOR ', ') AS mascotas
          FROM wa_campana_contactos wcc
-         LEFT JOIN mascotas m ON m.propietario_id = wcc.propietario_id
+         LEFT JOIN mascotas m ON m.propietario_id = wcc.propietario_id${await sqlViva(conn)}
          WHERE wcc.id=?
          GROUP BY wcc.id`,
         [candidatoId.id]

@@ -64,6 +64,14 @@
         <option value="otro">📎 Otro</option>
       </select>
     </div>
+    <div>
+      <label class="vlabel">Existencias</label>
+      <select id="f-existencias" class="vinput" style="width:auto" onchange="cargar(true)">
+        <option value="con">📦 Con stock</option>
+        <option value="sin">⛔ Agotados</option>
+        <option value="">Todos</option>
+      </select>
+    </div>
     <div style="display:flex;align-items:center;gap:.5rem;padding-top:1.4rem">
       <input type="checkbox" id="f-bajo" onchange="cargar(true)"
         style="accent-color:var(--green-600);width:16px;height:16px"/>
@@ -710,7 +718,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const idx = itemsActuales.findIndex(i => i.id === data.id);
     if (idx > -1) {
       itemsActuales[idx].cantidad = data.cantidad;
-      renderStats(itemsActuales);
+      cargar();   // el stock pudo entrar o salir del filtro; las tarjetas las cuenta el servidor
       filtrar();
       toast(`📦 ${data.nombre}: stock → ${parseFloat(data.cantidad).toFixed(2)} ${data.unidad||''}`, 'info', 4000);
     } else {
@@ -721,6 +729,16 @@ document.addEventListener('DOMContentLoaded', () => {
   socket.on('notif:stock_minimo', () => cargar());
 });
 
+// "Solo stock bajo" incluye los agotados: con ese check, "Con stock" no se aplica
+function filtroExistencias() {
+  var v = document.getElementById('f-existencias').value;
+  return v === 'con' && document.getElementById('f-bajo').checked ? '' : v;
+}
+function verTodasExistencias() {
+  document.getElementById('f-existencias').value = '';
+  cargar(true);
+}
+
 // ── Cargar inventario ─────────────────────────────────────────────
 async function cargar(resetPage) {
   if (resetPage) paginaActual = 1;
@@ -730,7 +748,8 @@ async function cargar(resetPage) {
   var vencimiento= document.getElementById('f-vencimiento').value;
   var tbody  = document.getElementById('tbody-inv');
 
-  var url = '/inventario?page=' + paginaActual + '&limit=' + limitActual;
+  var url = '/inventario?page=' + paginaActual + '&limit=' + limitActual + '&resumen=1';
+  if (filtroExistencias()) url += '&existencias=' + filtroExistencias();
   if (cat)    url += '&categoria=' + cat;
   if (bajo)       url += '&bajo=1';
   if (search)     url += '&search=' + encodeURIComponent(search);
@@ -772,23 +791,25 @@ function renderPaginador(meta) {
   var pag = document.getElementById('paginador');
   if (!meta.total) { pag.style.display = 'none'; return; }
   pag.style.display = 'flex';
+  var desde = (meta.page - 1) * meta.limit + 1;
+  var hasta = Math.min(meta.page * meta.limit, meta.total);
   document.getElementById('pag-info').textContent =
-    'Mostrando ' + (meta.desde||1) + '–' + (meta.hasta||meta.total) + ' de ' + meta.total + ' productos';
+    'Mostrando ' + desde + '–' + hasta + ' de ' + meta.total + ' productos';
   document.getElementById('pag-paginas').textContent = 'Pág. ' + meta.page + ' / ' + meta.pages;
   document.getElementById('pag-prev').disabled = meta.page <= 1;
   document.getElementById('pag-next').disabled = meta.page >= meta.pages;
 }
 
 function renderStats(meta) {
-  // Stats globales vienen del servidor en meta, o calculamos de la página actual
-  var total = meta.total || totalItems || itemsActuales.length;
-  var bajo  = itemsActuales.filter(function(i) { return parseFloat(i.cantidad) <= parseFloat(i.stock_minimo); }).length;
-  var meds  = itemsActuales.filter(function(i) { return i.categoria === 'medicamento'; }).length;
-  var vacs  = itemsActuales.filter(function(i) { return i.categoria === 'vacuna'; }).length;
+  // Las cuenta el servidor sobre todo lo filtrado (meta.resumen), no solo sobre la página visible
+  var r     = meta.resumen || {};
+  var ex    = filtroExistencias();
+  var total = meta.total || 0;
+  var bajo  = r.bajo || 0, meds = r.medicamentos || 0, vacs = r.vacunas || 0;
 
   document.getElementById('stats-inv').innerHTML =
-    stat('📦', total, 'TOTAL ÍTEMS',  'var(--green-700)', 'var(--green-50)', 'var(--green-200)') +
-    stat('⚠️', bajo,  'STOCK BAJO',   '#b45309', '#fffbeb', '#fde68a') +
+    stat('📦', total, ex === 'con' ? 'CON STOCK' : ex === 'sin' ? 'AGOTADOS' : 'TOTAL ÍTEMS',  'var(--green-700)', 'var(--green-50)', 'var(--green-200)') +
+    stat('⚠️', bajo,  'STOCK BAJO' + (r.agotados ? ' · ' + r.agotados + ' EN CERO' : ''),   '#b45309', '#fffbeb', '#fde68a') +
     stat('💊', meds,  'MEDICAMENTOS', '#1d4ed8', '#eff6ff', '#bfdbfe') +
     stat('💉', vacs,  'VACUNAS',      '#6d28d9', '#f5f3ff', '#ddd6fe');
 }
@@ -820,7 +841,10 @@ function renderTabla(items) {
   const tbody = document.getElementById('tbody-inv');
 
   if (!items.length) {
-    tbody.innerHTML = '<tr><td colspan="9"><div class="vempty"><span class="icon">🔍</span><p>Sin resultados</p></div></td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9"><div class="vempty"><span class="icon">🔍</span><p>' +
+      (filtroExistencias() === 'con'
+        ? 'Sin productos con stock. <button class="vlink" onclick="verTodasExistencias()">Buscar también en los agotados</button>'
+        : 'Sin resultados') + '</p></div></td></tr>';
     return;
   }
 
@@ -889,7 +913,7 @@ function renderTabla(items) {
         <div style="display:flex;flex-direction:column;align-items:flex-start;gap:.35rem;white-space:nowrap">
           ${INV_PUEDE.editar ? `<button class="vlink" onclick="abrirEditar(${i.id})"
             style="font-size:.74rem;color:var(--sky)">✏️ Editar</button>` : ''}
-          ${INV_PUEDE.ajustar || INV_PUEDE.ingresar ? `<button class="vlink" onclick="abrirStock(${i.id},'${esc(i.nombre)}',${cant},${minimo},'${esc(i.unidad||'')}')"
+          ${INV_PUEDE.ajustar || INV_PUEDE.ingresar ? `<button class="vlink" onclick="abrirStock(${i.id},${jsArg(i.nombre)},${cant},${minimo},${jsArg(i.unidad||'')})"
             style="font-size:.74rem;color:var(--green-600)">${INV_PUEDE.ajustar ? '🔄 Stock' : '➕ Ingreso'}</button>` : ''}
         </div>
       </td>
@@ -1163,7 +1187,8 @@ async function descargarExcelInventario() {
     var venc    = selVenc.value;
 
     var url = '/inventario/exportar?x=1';
-    var filtros = [];
+    var filtros = [], exis = filtroExistencias();
+    if (exis)   { url += '&existencias=' + exis;                      filtros.push(exis === 'con' ? 'con stock' : 'agotados'); }
     if (cat)    { url += '&categoria=' + cat;                         filtros.push(selCat.options[selCat.selectedIndex].text.replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ]+/, '')); }
     if (bajo)   { url += '&bajo=1';                                   filtros.push('stock bajo'); }
     if (venc)   { url += '&vencimiento=' + venc;                      filtros.push(selVenc.options[selVenc.selectedIndex].text.replace(/^[^A-Za-zÁÉÍÓÚáéíóúÑñ]+/, '')); }

@@ -1,5 +1,5 @@
 -- ============================================================
--- VETNETCODIP SaaS — TENANT SCHEMA v33
+-- VETNETCODIP SaaS — TENANT SCHEMA v34
 -- v6:  + sedes (multi-sedes) + sede_id en tablas operativas
 -- v7:  + tipo_documento en propietarios + historia_seguimientos + estetica_fotos
 -- v8:  + pruebas_complementarias + eutanasia/internamiento en catalogo
@@ -36,6 +36,7 @@
 -- v31: + inventario_lotes + factura_item_lotes (lotes por producto, salida FEFO)
 -- v32: + traslados / traslado_items / traslado_item_lotes / inventario_equivalencias + permisos inventario.trasladar / recibir_traslado
 -- v33: + empresa_config.ocultar_terminados (productos con stock 0 ocultos en la venta)
+-- v34: + mascotas.estado / fecha_fallecimiento / causa_fallecimiento, usuarios.colegiatura e informes_medicos
 -- v18: + WhatsApp Meta (API oficial): wa_meta_plantillas, wa_meta_conversaciones, wa_meta_mensajes
 --       + wa_mensajes_log.proveedor / wamid / estados entregado y leido
 --       + wa_campanas.proveedor / meta_plantilla_id
@@ -293,6 +294,7 @@ CREATE TABLE IF NOT EXISTS usuarios (
   activo               TINYINT(1)   NOT NULL DEFAULT 1,
   must_change_password TINYINT(1)   NOT NULL DEFAULT 1,
   last_password_change TIMESTAMP    NULL DEFAULT NULL,
+  colegiatura          VARCHAR(30)  NULL DEFAULT NULL COMMENT 'N.° de colegiatura (CMVP)',
   created_at           TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_sede (sede_id),
   CONSTRAINT fk_usuarios_rol FOREIGN KEY (rol_id) REFERENCES roles(id) ON DELETE RESTRICT
@@ -342,6 +344,10 @@ CREATE TABLE IF NOT EXISTS mascotas (
   alertas_medicas  TEXT         NULL,
   foto_blob        VARCHAR(500) NULL DEFAULT NULL,
   foto_updated_at  DATETIME     NULL DEFAULT NULL,
+  fecha_fallecimiento  DATE         NULL DEFAULT NULL,
+  causa_fallecimiento  VARCHAR(500) NULL DEFAULT NULL,
+  fallecimiento_por_id INT UNSIGNED NULL DEFAULT NULL COMMENT 'Usuario que registró el fallecimiento',
+  estado           ENUM('activa','fallecida') NOT NULL DEFAULT 'activa',
   created_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (propietario_id) REFERENCES propietarios(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
@@ -651,6 +657,24 @@ CREATE TABLE IF NOT EXISTS historia_examenes (
   INDEX idx_historia    (historia_id),
   INDEX idx_seguimiento (seguimiento_id),
   INDEX idx_mascota     (mascota_id, fecha)
+) ENGINE=InnoDB;
+
+-- Informes médicos emitidos (v34): se guardan tal como se imprimieron
+CREATE TABLE IF NOT EXISTS informes_medicos (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  historia_id     INT UNSIGNED NULL DEFAULT NULL COMMENT 'NULL si la atención se eliminó después',
+  mascota_id      INT UNSIGNED NOT NULL,
+  veterinario_id  INT UNSIGNED NOT NULL COMMENT 'Médico que firma',
+  emitido_por_id  INT UNSIGNED NOT NULL,
+  fecha_emision   DATE         NOT NULL,
+  contenido       LONGTEXT     NOT NULL COMMENT 'JSON con todo lo impreso: clínica, paciente, tutor, médico y secciones',
+  created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (historia_id)    REFERENCES historia_clinica(id) ON DELETE SET NULL,
+  FOREIGN KEY (mascota_id)     REFERENCES mascotas(id)         ON DELETE RESTRICT,
+  FOREIGN KEY (veterinario_id) REFERENCES usuarios(id)         ON DELETE RESTRICT,
+  FOREIGN KEY (emitido_por_id) REFERENCES usuarios(id)         ON DELETE RESTRICT,
+  INDEX idx_inf_historia (historia_id),
+  INDEX idx_inf_mascota  (mascota_id, fecha_emision)
 ) ENGINE=InnoDB;
 
 -- Archivos adjuntos (contenedor privado de Azure: vet-examenes)

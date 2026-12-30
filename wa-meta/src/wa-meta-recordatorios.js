@@ -10,7 +10,7 @@
  * La configuración (horas, días, activo) es la misma tabla wa_config de la clínica.
  */
 
-const { masterQuery, getTenantConn, SQL_TENANTS_META, enviarPlantilla, fDate, fHora, esperar } = require('./cron-comun');
+const { masterQuery, getTenantConn, SQL_TENANTS_META, enviarPlantilla, fDate, fHora, esperar, sqlViva } = require('./cron-comun');
 
 // Plantillas aprobadas de la clínica, por uso (se lee una vez por ciclo)
 async function plantillasAprobadas(conn) {
@@ -81,7 +81,7 @@ async function procesarCitas(tenant, conn, cfg) {
       `SELECT c.id, c.fecha_hora, c.tipo_cita, p.id AS propietario_id,
               m.nombre AS mascota, ${NOMBRE_PROPIETARIO} AS propietario, p.telefono
        FROM citas c
-       JOIN mascotas m ON m.id = c.mascota_id
+       JOIN mascotas m ON m.id = c.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        WHERE c.estado IN ('pendiente','confirmada')
          AND p.telefono IS NOT NULL
@@ -130,7 +130,7 @@ async function procesarVacunas(tenant, conn, cfg) {
       `SELECT v.id, v.nombre, v.proxima_dosis, p.id AS propietario_id,
               m.nombre AS mascota, ${NOMBRE_PROPIETARIO} AS propietario, p.telefono
        FROM vacunas v
-       JOIN mascotas m ON m.id = v.mascota_id
+       JOIN mascotas m ON m.id = v.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        WHERE v.notificado = 0
          AND v.proxima_dosis BETWEEN CURDATE() + INTERVAL ? DAY - INTERVAL 1 DAY
@@ -172,7 +172,7 @@ async function procesarDesparasitaciones(tenant, conn, cfg) {
       `SELECT d.id, d.producto, d.proxima_dosis, p.id AS propietario_id,
               m.nombre AS mascota, ${NOMBRE_PROPIETARIO} AS propietario, p.telefono
        FROM desparasitaciones d
-       JOIN mascotas m ON m.id = d.mascota_id
+       JOIN mascotas m ON m.id = d.mascota_id${await sqlViva(conn)}
        JOIN propietarios p ON p.id = m.propietario_id
        WHERE d.notificado = 0
          AND d.proxima_dosis BETWEEN CURDATE() + INTERVAL ? DAY - INTERVAL 1 DAY

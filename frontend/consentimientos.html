@@ -359,7 +359,7 @@ function buscarMascota() {
       if (!rows.length) { box.style.display='none'; return; }
       box.style.display = 'block';
       box.innerHTML = rows.map(m => `
-        <div onclick="seleccionarMascota(${m.id},'${esc(m.nombre)}','${esc(m.especie)}','${esc(m.raza||'')}','${esc(m.propietario_nombre||'')}',${m.propietario_id})"
+        <div onclick="seleccionarMascota(${m.id},${jsArg(m.nombre)},${jsArg(m.especie)},${jsArg(m.raza||'')},${jsArg(m.propietario_nombre||'')},${m.propietario_id})"
           style="padding:.75rem 1rem;cursor:pointer;border-bottom:1px solid var(--line);display:flex;gap:.75rem;align-items:center"
           onmouseover="this.style.background='var(--green-50)'" onmouseout="this.style.background=''">
           <span style="font-size:1.2rem">${{perro:'🐕',gato:'🐈',ave:'🦜'}[m.especie]||'🐾'}</span>

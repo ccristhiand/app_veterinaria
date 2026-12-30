@@ -794,7 +794,7 @@ async function buscarPropWA() {
     const res  = await api(`/propietarios?search=${encodeURIComponent(q)}&limit=6`);
     const rows = (await res.json()).data || [];
     cont.innerHTML = rows.length ? rows.map(p => `
-      <button onclick="selPropWA(${p.id},'${esc(p.nombre)} ${esc(p.apellido)}','${esc(p.telefono||'')}',${JSON.stringify(p.mascotas||[])})"
+      <button onclick="selPropWA(${p.id},${jsArg((p.nombre||'')+' '+(p.apellido||''))},${jsArg(p.telefono||'')},${jsVal(p.mascotas||[])})"
         style="display:flex;align-items:center;gap:.6rem;padding:.55rem .85rem;background:#fff;border:1px solid var(--line);border-radius:.75rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;font-size:.82rem"
         onmouseover="this.style.borderColor='#25d366';this.style.background='var(--green-50)'"
         onmouseout="this.style.borderColor='var(--line)';this.style.background='#fff'">
@@ -929,7 +929,7 @@ async function cargarPlantillas() {
         <p style="font-size:.75rem;color:var(--ink-soft);line-height:1.5;background:#f8faf8;padding:.5rem .7rem;border-radius:.6rem">${esc(p.contenido)}</p>
         <div style="display:flex;justify-content:space-between;margin-top:.6rem;align-items:center">
           <span style="font-size:.65rem;color:var(--ink-faint);font-weight:700;text-transform:uppercase">${p.tipo.replace('_',' ')}</span>
-          <button onclick="usarPlantilla('${esc(p.contenido)}')" style="font-size:.72rem;color:#25d366;font-weight:700;background:none;border:none;cursor:pointer">Usar →</button>
+          <button onclick="usarPlantilla(${jsArg(p.contenido)})" style="font-size:.72rem;color:#25d366;font-weight:700;background:none;border:none;cursor:pointer">Usar →</button>
         </div>
       </div>`).join('');
   } catch(e) { grid.innerHTML = '<div class="vempty"><span>😿</span><p>Error al cargar</p></div>'; }
@@ -1282,6 +1282,10 @@ document.addEventListener('click', function(e) {
 });
 
 async function accionCampana(id, accion) {
+  if (accion === 'iniciar') {
+    var ok = await vconfirm({ titulo:'¿Iniciar el envío?', mensaje:'Se empezarán a enviar mensajes de WhatsApp a los clientes de esta campaña.', labelOk:'▶ Iniciar envío' });
+    if (!ok) return;
+  }
   if (accion === 'cancelar') {
     var ok = await vconfirm({ titulo:'¿Cancelar campaña?', mensaje:'Esta acción no se puede deshacer.', tipo:'danger', labelOk:'Cancelar campaña' });
     if (!ok) return;

@@ -41,6 +41,11 @@
         placeholder="Mascota, raza, microchip, propietario, DNI o teléfono…"
         class="vinput" onkeydown="if(event.key==='Enter')buscar()"/>
     </div>
+    <select id="f-estado" class="vinput" style="width:auto;display:none" onchange="buscar()" title="Estado">
+      <option value="activa">Activas</option>
+      <option value="fallecida">🕊️ Fallecidas</option>
+      <option value="">Todas</option>
+    </select>
     <button onclick="buscar()" class="vbtn vbtn-primary">Buscar</button>
     <button onclick="limpiar()" class="vbtn vbtn-ghost">Ver todas</button>
   </div>
@@ -164,9 +169,32 @@
     <div class="vmodal-body" id="det-body"></div>
     <div class="vmodal-foot" style="flex-wrap:wrap;gap:.5rem">
       <button onclick="closeModal('modal-det')" class="vbtn vbtn-ghost">Cerrar</button>
+      <button id="det-fallec-btn" data-permiso="mascotas.editar" class="vbtn vbtn-ghost" style="display:none">🕊️ Registrar fallecimiento</button>
       <button id="det-carnet-btn" data-permiso="carnet.ver" class="vbtn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;border:none">🪪 Carnet</button>
       <button id="det-historia-btn" data-permiso="historia.ver|estetica.ver" class="vbtn vbtn-ghost">📋 Ver Historia</button>
       <button id="det-editar-btn" data-permiso="mascotas.editar" class="vbtn vbtn-primary">✏️ Editar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Modal Fallecimiento ════════════════════════════════════════ -->
+<div id="modal-fallec" class="hidden vmodal-backdrop">
+  <div class="vmodal" style="max-width:480px">
+    <div class="vmodal-head">
+      <h3 id="fa-titulo">🕊️ Registrar fallecimiento</h3>
+      <button onclick="closeModal('modal-fallec')" class="vmodal-close">✕</button>
+    </div>
+    <div class="vmodal-body" style="display:flex;flex-direction:column;gap:1rem">
+      <div><label class="vlabel">Fecha del fallecimiento *</label><input id="fa-fecha" type="date" class="vinput"/></div>
+      <div><label class="vlabel">Causa (opcional)</label><textarea id="fa-causa" rows="2" maxlength="500" class="vinput"></textarea></div>
+      <div id="fa-citas" style="display:none;background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:.9rem;padding:.75rem 1rem;font-size:.8rem;line-height:1.6"></div>
+      <p style="font-size:.76rem;color:var(--ink-soft);line-height:1.6">Su historia clínica se conserva y se puede seguir descargando.
+        No se le podrán agendar citas y dejará de salir en recordatorios y campañas de WhatsApp.</p>
+    </div>
+    <div class="vmodal-foot" style="flex-wrap:wrap;gap:.5rem">
+      <button id="fa-revertir" onclick="revertirFallecimiento()" class="vbtn vbtn-ghost" style="display:none;margin-right:auto">↩️ Fue un error: reactivar</button>
+      <button onclick="closeModal('modal-fallec')" class="vbtn vbtn-ghost">Cancelar</button>
+      <button id="fa-guardar" onclick="guardarFallecimiento()" class="vbtn vbtn-primary">Guardar</button>
     </div>
   </div>
 </div>
@@ -279,6 +307,7 @@ function edad(fnac) {
   if (!fnac) return null;
   const diff   = Date.now() - new Date(fnac).getTime();
   const years  = Math.floor(diff / 31557600000);
+  if (diff < 0 || years > 100) return null;   // fecha imposible (año mal escrito)
   if (years >= 1) return `${years} año${years>1?'s':''}`;
   const months = Math.floor(diff / 2629800000);
   return months > 0 ? `${months} mes${months!==1?'es':''}` : 'Cachorro';
@@ -291,15 +320,17 @@ async function cargar() {
   document.getElementById('paginacion').style.display = 'none';
 
   try {
-    const res  = await api(`/mascotas?search=${encodeURIComponent(_searchActual)}&page=${_paginaActual}&limit=${LIMIT}`);
+    const res  = await api(`/mascotas?search=${encodeURIComponent(_searchActual)}&page=${_paginaActual}&limit=${LIMIT}&estado=${document.getElementById('f-estado').value}`);
     if (!res) return;
     const json = await res.json();
     const rows = json.data || [];
     const total = json.total || 0;
+    document.getElementById('f-estado').style.display = json.con_estado ? '' : 'none';
     _totalPaginas = Math.max(1, Math.ceil(total / LIMIT));
 
     if (!rows.length) {
-      grid.innerHTML = `<div class="vempty" style="grid-column:1/-1"><span class="icon">🔍</span><p>Sin mascotas encontradas</p></div>`;
+      grid.innerHTML = `<div class="vempty" style="grid-column:1/-1"><span class="icon">🔍</span><p>Sin mascotas encontradas</p>${_searchActual && json.con_estado && document.getElementById('f-estado').value === 'activa'
+        ? '<button class="vlink" onclick="document.getElementById(\'f-estado\').value=\'\';buscar()">Buscar también entre las fallecidas</button>' : ''}</div>`;
       return;
     }
 
@@ -308,9 +339,10 @@ async function cargar() {
         ${m.alertas_medicas ? `<span class="pet-alert">⚠️ Alerta</span>` : ''}
         <div class="pet-avatar" style="overflow:hidden">${mascotaFotoHTML(m)}</div>
         <h3 class="pet-name">${esc(m.nombre)}</h3>
+        ${chipFallecida(m, true)}
         <p class="pet-meta">
           ${esc(m.raza||m.especie)} · ${esc(m.sexo)}
-          ${edad(m.fecha_nacimiento) ? ' · '+edad(m.fecha_nacimiento) : ''}
+          ${m.estado !== 'fallecida' && edad(m.fecha_nacimiento) ? ' · '+edad(m.fecha_nacimiento) : ''}
         </p>
         <div class="pet-details">
           <span>👤 ${esc(m.propietario_nombre||'—')}</span>
@@ -323,13 +355,13 @@ async function cargar() {
             onmouseout="this.style.borderColor='var(--line)';this.style.background='none'">
             ✏️ Editar
           </button>
-          <button onclick="event.stopPropagation();abrirModalCarnet(${m.id},'${esc(m.nombre)}','${esc(m.especie)}')"
+          <button onclick="event.stopPropagation();abrirModalCarnet(${m.id},${jsArg(m.nombre)},${jsArg(m.especie)})"
             style="flex:1;background:none;border:1px solid #ddd6fe;border-radius:.65rem;padding:.35rem;font-size:.72rem;font-weight:600;color:#6d28d9;cursor:pointer;font-family:inherit;transition:all .15s"
             onmouseover="this.style.borderColor='#8b5cf6';this.style.background='#f5f3ff'"
             onmouseout="this.style.borderColor='#ddd6fe';this.style.background='none'">
             🪪 Carnet
           </button>
-          <button onclick="event.stopPropagation();abrirModalEliminarMasc(${m.id},'${esc(m.nombre)}','${esc(m.especie)}')"
+          <button onclick="event.stopPropagation();abrirModalEliminarMasc(${m.id},${jsArg(m.nombre)},${jsArg(m.especie)})"
             style="flex:1;min-width:70px;background:none;border:1px solid #fecdd3;border-radius:.65rem;padding:.35rem;font-size:.72rem;font-weight:600;color:#e11d48;cursor:pointer;font-family:inherit;transition:all .15s"
             onmouseover="this.style.borderColor='#e11d48';this.style.background='#fff1f2'"
             onmouseout="this.style.borderColor='#fecdd3';this.style.background='none'">
@@ -386,43 +418,34 @@ async function abrirModalEliminarMasc(id, nombre, especie) {
   document.getElementById('btn-confirmar-elim-masc').style.display = '';
   openModal('modal-eliminar-masc');
 
-  // Consultar al backend para obtener el detalle de bloqueo
+  // Solo consulta si se puede; el borrado ocurre únicamente al pulsar "Sí, eliminar"
+  const btn = document.getElementById('btn-confirmar-elim-masc');
+  btn.disabled = true;
   try {
-    const res  = await api(`/mascotas/${id}`, { method: 'DELETE' });
-    const data = await res.json();
+    const res = await api(`/mascotas/${id}/eliminacion`);
+    if (mascEliminandoId !== id) return;
+    const d = res?.ok ? (await res.json()).data : null;
+    if (d && !d.puede) mostrarBloqueoMasc(d.message, d.detalle);
+  } catch {} // si la consulta falla, igual se pide confirmar y el servidor vuelve a comprobarlo
+  finally { if (mascEliminandoId === id) btn.disabled = false; }
+}
 
-    if (!res.ok && data.code === 'TIENE_REGISTROS') {
-      document.getElementById('elim-masc-bloqueo').style.display = 'block';
-      document.getElementById('elim-masc-msg-bloqueo').textContent = data.message;
-      document.getElementById('btn-confirmar-elim-masc').style.display = 'none';
-
-      // Badges del detalle
-      const d = data.detalle || {};
-      const items = [
-        { label: 'Citas',          n: d.citas,              emoji: '📅' },
-        { label: 'Historia clínica', n: d.historia,         emoji: '📋' },
-        { label: 'Desparasitaciones', n: d.desparasitaciones, emoji: '💊' },
-        { label: 'Vacunas',         n: d.vacunas,            emoji: '💉' },
-        { label: 'Estética',        n: d.estetica,           emoji: '✂️' },
-      ].filter(i => i.n > 0);
-
-      document.getElementById('elim-masc-detalle').innerHTML = items.map(i =>
-        `<span style="background:#ffe4e6;color:#be123c;font-size:.72rem;font-weight:700;
-          padding:.25rem .6rem;border-radius:999px;border:1px solid #fecdd3">
-          ${i.emoji} ${i.n} ${i.label}
-        </span>`
-      ).join('');
-
-    } else if (res.ok) {
-      // Se eliminó exitosamente (la petición fue un DELETE real)
-      toast('🗑️ Mascota eliminada', 'success');
-      closeModal('modal-eliminar-masc');
-      cargar();
-    }
-  } catch {
-    toast('Error de conexión.', 'danger');
-    closeModal('modal-eliminar-masc');
-  }
+function mostrarBloqueoMasc(mensaje, detalle) {
+  document.getElementById('elim-masc-bloqueo').style.display = 'block';
+  document.getElementById('elim-masc-msg-bloqueo').textContent = mensaje;
+  document.getElementById('btn-confirmar-elim-masc').style.display = 'none';
+  const d = detalle || {};
+  document.getElementById('elim-masc-detalle').innerHTML = [
+    { label: 'Citas',             n: d.citas,             emoji: '📅' },
+    { label: 'Historia clínica',  n: d.historia,          emoji: '📋' },
+    { label: 'Desparasitaciones', n: d.desparasitaciones, emoji: '💊' },
+    { label: 'Vacunas',           n: d.vacunas,           emoji: '💉' },
+    { label: 'Estética',          n: d.estetica,          emoji: '✂️' },
+  ].filter(i => i.n > 0).map(i =>
+    `<span style="background:#ffe4e6;color:#be123c;font-size:.72rem;font-weight:700;
+      padding:.25rem .6rem;border-radius:999px;border:1px solid #fecdd3">
+      ${i.emoji} ${i.n} ${i.label}
+    </span>`).join('');
 }
 
 async function confirmarEliminarMasc() {
@@ -438,9 +461,7 @@ async function confirmarEliminarMasc() {
     if (!res.ok) {
       if (data.code === 'TIENE_REGISTROS') {
         // Mostrar bloqueo en caso de race condition
-        document.getElementById('elim-masc-bloqueo').style.display = 'block';
-        document.getElementById('elim-masc-msg-bloqueo').textContent = data.message;
-        btn.style.display = 'none';
+        mostrarBloqueoMasc(data.message, data.detalle);
       } else {
         toast(data.message || 'No se puede eliminar.', 'danger');
         closeModal('modal-eliminar-masc');
@@ -572,6 +593,9 @@ async function verDetalle(id) {
     closeModal('modal-det');
     abrirModalEditar(id);
   };
+  const btnFa = document.getElementById('det-fallec-btn');
+  btnFa.style.display = 'none';
+  btnFa.onclick = () => { closeModal('modal-det'); abrirFallecimiento(id); };
   document.getElementById('det-carnet-btn').onclick = () => {
     closeModal('modal-det');
     abrirCarnet(id);
@@ -583,7 +607,13 @@ async function verDetalle(id) {
     if (!res) return;
     const d   = (await res.json()).data;
     document.getElementById('det-titulo').textContent = `${badgeEspecie(d.especie)} ${d.nombre}`;
+    if (d.estado) {   // clínicas sin la v34 no traen estado: el botón no sale
+      btnFa.style.display = '';
+      btnFa.textContent = d.estado === 'fallecida' ? '🕊️ Editar fallecimiento' : '🕊️ Registrar fallecimiento';
+    }
     document.getElementById('det-body').innerHTML = `
+      ${d.estado === 'fallecida' ? `<div style="background:#f1f5f9;border:1px solid #cbd5e1;color:#475569;border-radius:1rem;padding:.75rem 1.1rem;margin-bottom:1rem;font-size:.82rem">
+        <b>🕊️ Fallecida${d.fecha_fallecimiento ? ' el ' + fDate(d.fecha_fallecimiento) : ''}</b>${d.causa_fallecimiento ? '<br>' + esc(d.causa_fallecimiento) : ''}</div>` : ''}
       <div style="display:flex;justify-content:center;margin-bottom:1rem">
         <div style="width:110px;height:110px;border-radius:1.6rem;background:linear-gradient(135deg,var(--green-50),#e0f2fe);display:flex;align-items:center;justify-content:center;font-size:3.4rem;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow-md)">${mascotaFotoHTML(d)}</div>
       </div>
@@ -621,6 +651,64 @@ async function verDetalle(id) {
   } catch {
     document.getElementById('det-body').innerHTML = '<p style="color:#e11d48;font-size:.85rem">Error al cargar.</p>';
   }
+}
+
+// ── Fallecimiento ─────────────────────────────────────────────────
+let _fallecId = null, _fallecNombre = '';
+
+async function abrirFallecimiento(id) {
+  _fallecId = id;
+  try {
+    const res = await api(`/mascotas/${id}/fallecimiento`);
+    if (!res) return;
+    const json = await res.json();
+    if (!res.ok) { toast(json.message || 'Error al cargar.', 'danger'); return; }
+    const m = json.data, ya = m.estado === 'fallecida', n = m.citas.length;
+    _fallecNombre = m.nombre;
+    document.getElementById('fa-titulo').textContent = `🕊️ ${ya ? 'Fallecimiento' : 'Registrar fallecimiento'} — ${m.nombre}`;
+    document.getElementById('fa-fecha').value = m.fecha_fallecimiento || fechaHoyInput();
+    document.getElementById('fa-fecha').max   = fechaHoyInput();
+    document.getElementById('fa-causa').value = m.causa_fallecimiento || '';
+    document.getElementById('fa-revertir').style.display = ya ? '' : 'none';
+    const box = document.getElementById('fa-citas');
+    box.style.display = n ? '' : 'none';
+    box.innerHTML = n ? `<b>⚠️ Al guardar se cancelará${n > 1 ? 'n' : ''} ${n} cita${n > 1 ? 's' : ''} por atender:</b><br>` +
+      m.citas.slice(0, 5).map(c => `${fDateTime(c.fecha_hora)} · ${esc(c.motivo || 'Sin motivo')}`).join('<br>') +
+      (n > 5 ? `<br>y ${n - 5} más` : '') : '';
+    openModal('modal-fallec');
+  } catch { toast('Error de conexión.', 'danger'); }
+}
+
+async function guardarFallecimiento() {
+  const fecha = document.getElementById('fa-fecha').value;
+  if (!fecha) { toast('Indica la fecha del fallecimiento.', 'warning'); return; }
+  const btn = document.getElementById('fa-guardar');
+  btn.disabled = true;
+  try {
+    const res = await api(`/mascotas/${_fallecId}/fallecimiento`, { method: 'POST', body: { fecha, causa: document.getElementById('fa-causa').value.trim() } });
+    if (!res) return;
+    const json = await res.json();
+    if (!res.ok) { toast(json.message || 'Error al guardar.', 'danger'); return; }
+    toast(json.message, 'success', 5000);
+    closeModal('modal-fallec');
+    cargar();
+  } catch { toast('Error de conexión.', 'danger'); }
+  finally { btn.disabled = false; }
+}
+
+async function revertirFallecimiento() {
+  const ok = await vconfirm({ titulo: '¿Reactivar mascota?', labelOk: 'Reactivar', tipo: 'info',
+    mensaje: `<b>${esc(_fallecNombre)}</b> volverá a estar activa. Las citas que se cancelaron no se restauran: hay que agendarlas de nuevo.` });
+  if (!ok) return;
+  try {
+    const res = await api(`/mascotas/${_fallecId}/fallecimiento`, { method: 'DELETE' });
+    if (!res) return;
+    const json = await res.json();
+    if (!res.ok) { toast(json.message || 'Error.', 'danger'); return; }
+    toast(json.message, 'success');
+    closeModal('modal-fallec');
+    cargar();
+  } catch { toast('Error de conexión.', 'danger'); }
 }
 
 // ── Nuevo ─────────────────────────────────────────────────────────
@@ -679,7 +767,7 @@ async function buscarPropMascota() {
     if (!res) return;
     const rows = (await res.json()).data || [];
     cont.innerHTML = rows.length ? rows.map(p => `
-      <button onclick="selPropMascota(${p.id},'${esc(p.nombre)}','${esc(p.apellido)}','${esc(p.dni||'')}','${esc(p.telefono)}')"
+      <button onclick="selPropMascota(${p.id},${jsArg(p.nombre)},${jsArg(p.apellido)},${jsArg(p.dni||'')},${jsArg(p.telefono)})"
         style="display:flex;align-items:center;gap:.7rem;padding:.65rem .85rem;background:#fff;border:1px solid var(--line);border-radius:.8rem;cursor:pointer;text-align:left;font-family:inherit;width:100%;transition:all .15s"
         onmouseover="this.style.borderColor='var(--green-500)';this.style.background='var(--green-50)'"
         onmouseout="this.style.borderColor='var(--line)';this.style.background='#fff'">
