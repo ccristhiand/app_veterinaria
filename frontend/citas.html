@@ -37,6 +37,42 @@
     .tipo-btn.sel-vacuna        { border-color:#7c3aed;background:#f5f3ff;color:#6d28d9; }
     .tipo-btn.sel-desparasitacion { border-color:#ca8a04;background:#fefce8;color:#854d0e; }
     .tipo-btn.sel-estetica      { border-color:#db2777;background:#fdf2f8;color:#be185d; }
+
+    /* Tabla compacta: más citas a la vista y acciones sin desplazar a los lados */
+    @media (min-width: 640px) {
+      #tabla-citas th, #tabla-citas td { padding:.55rem .6rem; }
+    }
+
+    /* Botón "Acciones" de cada fila */
+    .acc-btn {
+      display:inline-flex;align-items:center;gap:.35rem;
+      padding:.38rem .75rem;border-radius:.6rem;
+      border:1px solid var(--line);background:#fff;color:var(--ink-soft);
+      font-family:inherit;font-size:.75rem;font-weight:600;cursor:pointer;
+      transition:background .15s,border-color .15s,color .15s;
+    }
+    .acc-btn:hover, .acc-btn.abierto {
+      background:var(--green-50);border-color:var(--green-100);color:var(--green-600);
+    }
+    /* Menú desplegable (fijo, para que no lo recorte el scroll de la tabla) */
+    #menu-acciones {
+      display:none;position:fixed;z-index:60;min-width:190px;
+      background:#fff;border:1px solid var(--line);border-radius:.85rem;
+      box-shadow:0 12px 32px rgba(15,40,30,.16);padding:.35rem;
+      animation:accIn .12s ease-out;
+    }
+    @keyframes accIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+    #menu-acciones button {
+      display:flex;align-items:center;gap:.6rem;width:100%;
+      padding:.55rem .7rem;border:none;background:none;border-radius:.55rem;
+      font-family:inherit;font-size:.8rem;font-weight:600;color:#334155;
+      cursor:pointer;text-align:left;
+    }
+    #menu-acciones button span { width:1.1rem;text-align:center; }
+    #menu-acciones button:hover, #menu-acciones button:focus-visible { background:#f1f5f9;outline:none; }
+    #menu-acciones button.acc-rojo { color:#e11d48; }
+    #menu-acciones button.acc-rojo:hover { background:#fff1f2; }
+    #menu-acciones .acc-sep { height:1px;background:var(--line);margin:.3rem .2rem; }
   </style>
 </head>
 <body style="display:flex;height:100vh;overflow:hidden">
@@ -85,7 +121,7 @@
   <!-- Tabla -->
   <div class="vcard">
     <div style="overflow-x:auto">
-      <table class="vtable vtable-stack">
+      <table id="tabla-citas" class="vtable vtable-stack">
         <thead>
           <tr>
             <th>#</th>
@@ -378,12 +414,16 @@
   </div>
 </div>
 
+<!-- Menú de acciones de la tabla (uno solo, se reposiciona en cada fila) -->
+<div id="menu-acciones" role="menu"></div>
+
 <script>
 // ── Estado ────────────────────────────────────────────────────────
 var propietarioSel  = null;
 var mascotaSel      = null;
 var citaAtenderData = null;
 var _tipoCitaSel    = 'medica'; // tipo seleccionado en modal nueva cita
+var _citas          = {};       // citas de la tabla por id (menú de acciones)
 
 // ── Configuración de tipos ────────────────────────────────────────
 var TIPOS_CITA = {
@@ -525,6 +565,7 @@ function badgeTipo(tipo) {
 
 // ── Fila de tabla ─────────────────────────────────────────────────
 function rowHTML(c) {
+  _citas[c.id] = c;
   var puedAtender = ['pendiente','confirmada','en_curso'].includes(c.estado);
   var esHoy = c.fecha_hora &&
     new Date(c.fecha_hora).toDateString() === new Date().toDateString();
@@ -534,14 +575,15 @@ function rowHTML(c) {
     '<td style="color:var(--ink-faint);font-size:.7rem;font-family:monospace">#'+c.id+'</td>' +
     '<td>' +
       '<p style="font-weight:600;'+(esHoy?'color:var(--green-600)':'')+'">'+fDate(c.fecha_hora)+'</p>' +
-      '<p style="font-size:.7rem;color:var(--ink-faint)">'+fTime(c.fecha_hora)+' · '+(c.duracion_min||30)+' min</p>' +
+      '<p style="font-size:.7rem;color:var(--ink-faint);white-space:nowrap">'+fTime(c.fecha_hora)+' · '+(c.duracion_min||30)+' min</p>' +
     '</td>' +
     '<td>'+badgeTipo(tipo)+'</td>' +
     '<td>' +
       '<div style="display:flex;align-items:center;gap:.6rem">' +
         '<span style="font-size:1.25rem">'+badgeEspecie(c.especie)+'</span>' +
         '<div>' +
-          '<p style="font-weight:700;font-size:.85rem">'+esc(c.mascota_nombre)+'</p>' +
+          '<p style="font-weight:700;font-size:.85rem">'+esc(c.mascota_nombre)+
+            (c.raza ? ' <span style="font-weight:500;font-size:.75rem;color:var(--ink-soft)">· '+esc(c.raza)+'</span>' : '')+'</p>' +
           '<p style="font-size:.7rem;color:var(--ink-faint)">'+esc(c.propietario_nombre||'')+'</p>' +
           (c.telefono
             ? '<a href="tel:'+esc(String(c.telefono).replace(/[^\d+]/g,''))+'" title="Llamar al propietario" '+
@@ -554,7 +596,7 @@ function rowHTML(c) {
     '<td class="hidden md:table-cell" style="color:var(--ink-soft);font-size:.82rem">'+esc(c.veterinario_nombre||'—')+'</td>' +
     '<td class="estado-cell">'+badgeEstado(c.estado)+'</td>' +
     '<td>' +
-      '<div style="display:flex;flex-direction:column;gap:.4rem;align-items:flex-start">' +
+      '<div style="display:flex;gap:.4rem;align-items:center;white-space:nowrap">' +
         (puedAtender && puedeAtenderTipo(tipo) ?
           '<button onclick="abrirAtender('+c.id+','+jsArg(c.mascota_nombre)+','+jsArg(c.propietario_nombre||'')+','+jsArg(c.motivo)+','+jsArg(c.fecha_hora)+','+c.mascota_id+',\''+tipo+'\')" '+
           'style="display:inline-flex;align-items:center;gap:.35rem;'+
@@ -564,19 +606,76 @@ function rowHTML(c) {
           'onmouseover="this.style.opacity=\'.85\'" onmouseout="this.style.opacity=\'1\'">'+
           (TIPOS_CITA[tipo]?.icon||'🩺')+' Atender</button>'
         : '') +
-        (puedAtender && permite('citas.editar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']) ?
-          '<button class="vlink" onclick="abrirEditarCita('+c.id+')" style="font-size:.7rem;color:var(--sky)">✏️ Editar</button>'
-        : '') +
-        (permite('citas.cancelar', ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer']) ?
-          '<button class="vlink" onclick="abrirEstado('+c.id+',\''+c.estado+'\')" style="font-size:.7rem">Cambiar estado</button>'
-        : '') +
-        (puedeEliminarCitas() ?
-          '<button class="vlink" onclick="pedirEliminarCita('+c.id+')" style="font-size:.7rem;color:#e11d48">🗑️ Eliminar</button>'
+        (accionesCita(c).length ?
+          '<button type="button" class="acc-btn" onclick="abrirMenuAcciones(event,'+c.id+')" aria-haspopup="menu" aria-label="Más acciones" title="Más acciones">'+
+          (puedAtender && puedeAtenderTipo(tipo) ? '' : 'Acciones ')+'<span style="font-size:.6rem;opacity:.7;line-height:1.5">▼</span></button>'
         : '') +
       '</div>' +
     '</td>' +
   '</tr>';
 }
+
+// ── Menú de acciones por fila ─────────────────────────────────────
+function accionesCita(c) {
+  var TODOS = ['admin','recepcionista','veterinario','veterinario_recepcionista','groomer'];
+  var acciones = [];
+  if (['pendiente','confirmada','en_curso'].includes(c.estado) && permite('citas.editar', TODOS))
+    acciones.push({ icon:'✏️', label:'Editar', fn:function() { abrirEditarCita(c.id); } });
+  if (permite('citas.cancelar', TODOS))
+    acciones.push({ icon:'🔄', label:'Cambiar estado', fn:function() { abrirEstado(c.id, c.estado); } });
+  if (puedeEliminarCitas())
+    acciones.push({ icon:'🗑️', label:'Eliminar', rojo:true, fn:function() { pedirEliminarCita(c.id); } });
+  return acciones;
+}
+
+function abrirMenuAcciones(ev, id) {
+  ev.stopPropagation();
+  var menu = document.getElementById('menu-acciones');
+  var btn  = ev.currentTarget;
+
+  // Clic en el mismo botón con el menú abierto → cerrar
+  if (menu.style.display === 'block' && menu.dataset.id == id) { cerrarMenuAcciones(); return; }
+  cerrarMenuAcciones();
+  if (!_citas[id]) return;
+
+  var acciones = accionesCita(_citas[id]);
+  menu.dataset.id = id;
+  menu.innerHTML = acciones.map(function(a, i) {
+    return (a.rojo && i ? '<div class="acc-sep"></div>' : '') +
+      '<button type="button" role="menuitem"'+(a.rojo ? ' class="acc-rojo"' : '')+'><span>'+a.icon+'</span> '+a.label+'</button>';
+  }).join('');
+  menu.querySelectorAll('button').forEach(function(b, i) {
+    b.onclick = function() { cerrarMenuAcciones(); acciones[i].fn(); };
+  });
+
+  // Posición: debajo del botón, alineado a la derecha; si no entra, hacia arriba
+  menu.style.display = 'block';
+  btn.classList.add('abierto');
+  var r  = btn.getBoundingClientRect();
+  var mw = menu.offsetWidth, mh = menu.offsetHeight;
+  var left = Math.max(8, Math.min(r.right - mw, window.innerWidth - mw - 8));
+  var top  = (r.bottom + mh + 8 > window.innerHeight) ? r.top - mh - 6 : r.bottom + 6;
+  menu.style.left = left + 'px';
+  menu.style.top  = Math.max(8, top) + 'px';
+  menu.querySelector('button').focus({ preventScroll: true });
+}
+
+function cerrarMenuAcciones() {
+  var menu = document.getElementById('menu-acciones');
+  if (!menu || menu.style.display !== 'block') return;
+  menu.style.display = 'none';
+  menu.dataset.id = '';
+  document.querySelectorAll('.acc-btn.abierto').forEach(function(b) { b.classList.remove('abierto'); });
+}
+
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('#menu-acciones')) cerrarMenuAcciones();
+});
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') cerrarMenuAcciones(); });
+window.addEventListener('resize', cerrarMenuAcciones);
+document.addEventListener('scroll', function(e) {
+  if (!e.target.closest || !e.target.closest('#menu-acciones')) cerrarMenuAcciones();
+}, true);
 
 // ── Tiempo real ───────────────────────────────────────────────────
 function nuevaFilaRT(c) {
@@ -591,12 +690,10 @@ function nuevaFilaRT(c) {
 }
 
 function actualizarEstadoFila(id, estado) {
-  var tr   = document.querySelector('tr[data-id="'+id+'"]');
-  var cell = tr?.querySelector('.estado-cell');
-  if (cell) cell.innerHTML = badgeEstado(estado);
-  if (tr && ['completada','cancelada'].includes(estado)) {
-    tr.querySelector('button[onclick^="abrirAtender"]')?.remove();
-  }
+  var tr = document.querySelector('tr[data-id="'+id+'"]');
+  if (!tr || !_citas[id] || !estado) return;
+  _citas[id].estado = estado;
+  tr.outerHTML = rowHTML(_citas[id]); // repinta: las acciones dependen del estado
 }
 
 // ══ FLUJO NUEVA CITA ════════════════════════════════════════════

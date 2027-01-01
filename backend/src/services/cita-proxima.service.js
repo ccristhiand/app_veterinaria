@@ -99,7 +99,7 @@ async function avisarCitaNueva(req, r) {
   if (!r || r.existente || !req.app?.get?.('io')) return;
   try {
     const [cita] = await req.db.query(
-      `SELECT c.*, m.nombre AS mascota_nombre, m.especie,
+      `SELECT c.*, m.nombre AS mascota_nombre, m.especie, m.raza,
               CONCAT(p.nombre,' ',p.apellido) AS propietario_nombre, p.telefono
          FROM citas c
          JOIN mascotas m ON m.id = c.mascota_id

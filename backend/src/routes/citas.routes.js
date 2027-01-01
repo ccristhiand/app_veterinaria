@@ -20,7 +20,7 @@ router.get('/', async (req, res, next) => {
     const { fecha, desde, hasta, estado, veterinario_id, mascota_id, tipo_cita, search } = req.query;
 
     let sql = `
-      SELECT c.*, m.nombre AS mascota_nombre, m.especie,
+      SELECT c.*, m.nombre AS mascota_nombre, m.especie, m.raza,
              CONCAT(p.nombre,' ',p.apellido) AS propietario_nombre, p.telefono,
              u.nombre AS veterinario_nombre,
              s.nombre AS sede_nombre
@@ -133,7 +133,7 @@ router.post('/', requirePermiso('citas.crear'), auditMiddleware('citas:creado', 
     const io = req.app.get('io');
     if (io) {
       const [cita] = await req.db.query(
-        `SELECT c.*, m.nombre AS mascota_nombre, m.especie,
+        `SELECT c.*, m.nombre AS mascota_nombre, m.especie, m.raza,
                 CONCAT(p.nombre,' ',p.apellido) AS propietario_nombre, p.telefono
          FROM citas c
          JOIN mascotas m ON m.id = c.mascota_id
